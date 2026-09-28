@@ -2,53 +2,68 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\User;
 use App\Services\TelegramService;
+use App\Services\UserService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Telegram\Bot\Api;
 
 class TelegramWebhookController extends Controller
 {
-    protected Api $telegram;
-    protected TelegramService $telegramService;
+    public function __construct(
+        private readonly TelegramService $telegramService,
+        private readonly UserService $userService,
+        private readonly Api $telegram
+    ) {}
 
-    public function __construct()
+    /**
+     * Обработать webhook от Telegram
+     */
+    public function handle(Request $request): JsonResponse
     {
-        $this->telegram = new Api(config('telegram.bot_token'));
-        $this->telegramService = app(TelegramService::class);
-    }
+        try {
+            // Получаем данные обновления от Telegram
+            $update = $this->telegram->getWebhookUpdate();
 
-    public function handle(Request $request)
-    {
-        // Получаем данные обновления от Telegram
-        $update = $this->telegram->getWebhookUpdate();
+            // Проверяем, что это текстовое сообщение
+            if ($message = $update->getMessage()) {
+                $chatId = $message->getChat()->getId();
+                $text = $message->getText();
+                $from = $message->getFrom();
 
-        // Проверяем, что это текстовое сообщение
-        if ($message = $update->getMessage()) {
-            $chatId = $message->getChat()->getId();
-            $text = $message->getText();
-            $from = $message->getFrom();
-
-            // Если пользователь написал /start
-            if ($text === '/start') {
-                // Сохраняем или обновляем пользователя в БД
-                $user = User::updateOrCreate(
-                    ['telegram_id' => $chatId],
-                    [
-                        'name' => $from->getFirstName() . ' ' . ($from->getLastName() ?? ''),
+                // Если пользователь написал /start
+                if ($text === '/start') {
+                    // Логируем для отладки
+                    \Log::info('Получен /start от пользователя', [
+                        'chat_id' => $chatId,
                         'username' => $from->getUsername(),
-                        'first_name' => $from->getFirstName(),
-                        'email' => null, // Email пока не обязателен
-                        'password' => null, // Пароль не нужен для Telegram-авторизации
-                    ]
-                );
+                    ]);
 
-                // Отправляем приветствие
-                $this->telegramService->sendWelcomeMessage($chatId);
+                    // Сохраняем или обновляем пользователя через сервис
+                    $user = $this->userService->createOrUpdateFromTelegram(
+                        $chatId,
+                        [
+                            'first_name' => $from->getFirstName(),
+                            'last_name' => $from->getLastName(),
+                            'username' => $from->getUsername(),
+                        ]
+                    );
+
+                    // Отправляем приветствие
+                    $this->telegramService->sendWelcomeMessage($chatId);
+                }
             }
-        }
 
-        // Всегда возвращаем 200 OK, чтобы Telegram знал, что мы получили сообщение
-        return response()->json(['ok' => true]);
+            return response()->json(['ok' => true]);
+        } catch (\Throwable $e) {
+            // Логируем ВСЕ ошибки
+            \Log::error('Ошибка в Telegram webhook', [
+                'message' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+            ]);
+
+            return response()->json(['error' => 'Internal server error'], 500);
+        }
     }
 }
