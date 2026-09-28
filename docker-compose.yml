@@ -1,0 +1,60 @@
+services:
+    # PHP-FPM
+    php:
+        build:
+            context: .
+            dockerfile: docker/php/Dockerfile
+        container_name: website_php
+        volumes:
+            - .:/var/www/html
+        networks:
+            - website_network
+        depends_on:
+            - mysql
+            - redis
+
+    # Nginx
+    nginx:
+        image: nginx:alpine
+        container_name: website_nginx
+        ports:
+            - "80:80"
+        volumes:
+            - .:/var/www/html
+            - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf
+        networks:
+            - website_network
+        depends_on:
+            - php
+
+    # MySQL
+    mysql:
+        image: mysql:8.0
+        container_name: website_mysql
+        ports:
+            - "3306:3306"
+        environment:
+            MYSQL_ROOT_PASSWORD: root_password
+            MYSQL_DATABASE: laravel
+            MYSQL_USER: laravel
+            MYSQL_PASSWORD: laravel_password
+        volumes:
+            - mysql_data:/var/lib/mysql
+        networks:
+            - website_network
+
+    # Redis
+    redis:
+        image: redis:7-alpine
+        container_name: website_redis
+        ports:
+            - "6379:6379"
+        networks:
+            - website_network
+
+networks:
+    website_network:
+        driver: bridge
+
+volumes:
+    mysql_data:
