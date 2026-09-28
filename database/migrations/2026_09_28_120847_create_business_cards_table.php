@@ -6,20 +6,24 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create('business_cards', function (Blueprint $table) {
             $table->id();
+
+            // Связь с проектом (один проект = одна визитка)
+            $table->foreignId('project_id')->constrained()->onDelete('cascade');
+
+            // Пути к сгенерированным файлам
+            $table->string('pdf_path');   // Например: "cards/123.pdf"
+            $table->string('vcard_path'); // Например: "cards/123.vcf"
+
             $table->timestamps();
+
+            $table->index('project_id');
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('business_cards');
