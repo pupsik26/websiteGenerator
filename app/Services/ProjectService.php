@@ -5,6 +5,7 @@ namespace App\Services;
 use App\DTO\ProjectData;
 use App\Enums\ProjectStatus;
 use App\Enums\ProjectTheme;
+use App\Jobs\GenerateSiteJob;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
@@ -37,9 +38,7 @@ class ProjectService
             'user_id' => $user->id,
         ]);
 
-        // Генерируем контент через ИИ
-        // TODO: На Этапе 7 заменим на GenerateSiteJob::dispatch($project)
-        $this->generateContent($project, $data);
+        GenerateSiteJob::dispatch($project);
 
         return $project->fresh();
     }
