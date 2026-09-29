@@ -7,6 +7,12 @@ services:
         container_name: website_php
         volumes:
             - .:/var/www/html
+        environment:
+            # Указываем Docker использовать твой локальный HTTP-прокси для внешних запросов
+            - HTTP_PROXY=http://host.docker.internal:10809
+            - HTTPS_PROXY=http://host.docker.internal:10809
+            # Запрещаем использовать прокси для Яндекса и локальных сервисов Docker
+            - NO_PROXY=localhost,127.0.0.1,mysql,redis,.yandex.net,.yandexcloud.net
         networks:
             - website_network
         depends_on:

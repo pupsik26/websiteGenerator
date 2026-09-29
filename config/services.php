@@ -35,4 +35,16 @@ return [
         ],
     ],
 
+    'qwen' => [
+        'api_key' => env('QWEN_API_KEY'),
+        'model' => env('QWEN_MODEL', 'qwen-plus'),
+        'timeout' => env('QWEN_TIMEOUT', 60),
+    ],
+
+    'yandex' => [
+        'key_file_path' => env('YANDEX_KEY_FILE_PATH', base_path('yandex_key.json')),
+        'folder_id' => env('YANDEX_FOLDER_ID'),
+        'model' => env('YANDEX_MODEL', 'yandexgpt-lite'),
+        'timeout' => env('YANDEX_TIMEOUT', 60),
+    ],
 ];
