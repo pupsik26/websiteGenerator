@@ -4,50 +4,44 @@ namespace App\Http\Controllers;
 
 use App\DTO\ProjectData;
 use App\Http\Requests\StoreProjectRequest;
-use App\Models\User;
 use App\Services\ProjectService;
+use App\Services\TelegramService;
+use App\Services\UserService;
 use Illuminate\Http\JsonResponse;
 
 class ProjectController extends Controller
 {
     public function __construct(
-        private readonly ProjectService $projectService
+        private readonly ProjectService $projectService,
+        private readonly UserService $userService,
     ) {}
 
-    /**
-     * Создать новый проект
-     */
     public function store(StoreProjectRequest $request): JsonResponse
     {
-        // 1. Получаем валидированные данные и создаем DTO
         $projectData = ProjectData::fromRequest($request->validated());
 
-        // 2. Определяем пользователя
-        // Для MVP берем первого пользователя (позже будет парсинг Telegram initData)
-        $user = User::first() ?? $this->createGuestUser();
+        $telegramUserId = $request->input('telegram_user_id');
+        $tgUserData = $request->input('tg_user_data', []);
 
-        // 3. Создаем проект через сервис
+        $user = $this->userService->createOrUpdateFromTelegram(
+            (int) $telegramUserId,
+            [
+                'first_name' => $tgUserData['first_name'] ?? 'Пользователь',
+                'last_name' => $tgUserData['last_name'] ?? null,
+                'username' => $tgUserData['username'] ?? null,
+            ]
+        );
+
         $project = $this->projectService->createProject($projectData, $user);
 
-        // 4. Возвращаем ответ
+        if ($user->telegram_id > 100000) {
+            app(TelegramService::class)->sendGeneratingMessage((int) $user->telegram_id);
+        }
+
         return response()->json([
             'success' => true,
             'project_id' => $project->id,
             'slug' => $project->slug,
-            'message' => 'Проект успешно создан',
-        ]);
-    }
-
-    /**
-     * Создать гостевого пользователя (временное решение для MVP)
-     */
-    private function createGuestUser(): User
-    {
-        return User::create([
-            'name' => 'Гость',
-            'telegram_id' => 0,
-            'username' => 'guest_' . now()->timestamp,
-            'first_name' => 'Гость',
         ]);
     }
 }

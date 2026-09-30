@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Telegram\Bot\Api;
+use Telegram\Bot\Keyboard\Keyboard;
 use Illuminate\Support\Facades\Log;
 
 class TelegramService
@@ -16,49 +17,67 @@ class TelegramService
 
     public function sendWelcomeMessage(int $chatId): void
     {
-        $appUrl = config('app.url');
-
-        if (str_starts_with($appUrl, 'http://')) {
-            Log::warning('APP_URL использует http://, Telegram Web App может не работать!', ['url' => $appUrl]);
-        }
-
-        $webAppUrl = $appUrl . '/app';
-
-        $replyMarkup = [
-            'inline_keyboard' => [
-                [
-                    [
-                        'text' => '🚀 Создать сайт',
-                        'web_app' => [
-                            'url' => $webAppUrl
-                        ]
+        $keyboard = Keyboard::make()
+            ->inline()
+            ->row([
+                Keyboard::button([
+                    'text' => '🚀 Создать сайт',
+                    'web_app' => [
+                        'url' => config('app.url') . '/app'
                     ]
-                ]
-            ]
-        ];
-
-        Log::info('Отправка приветствия', ['chat_id' => $chatId, 'web_app_url' => $webAppUrl]);
+                ])
+            ]);
 
         try {
             $this->telegram->sendMessage([
                 'chat_id' => $chatId,
                 'text' => "Привет! 👋\n\nЯ помогу тебе создать красивый сайт-визитку и цифровую визитку за 2 минуты.\n\nНажми кнопку ниже, чтобы начать!",
-                'reply_markup' => json_encode($replyMarkup, JSON_UNESCAPED_UNICODE),
+                'reply_markup' => $keyboard,
             ]);
+            Log::info('Приветствие успешно отправлено', ['chat_id' => $chatId]);
         } catch (\Throwable $e) {
-            Log::error('Ошибка отправки сообщения Telegram', [
-                'message' => $e->getMessage(),
-                'reply_markup' => json_encode($replyMarkup, JSON_UNESCAPED_UNICODE)
-            ]);
+            Log::error('Ошибка отправки приветствия', ['error' => $e->getMessage()]);
         }
     }
 
-    public function sendDocument(int $chatId, string $filePath, string $caption = ''): void
+    public function sendSiteReadyMessage(int $chatId, string $slug): void
     {
-        $this->telegram->sendDocument([
-            'chat_id' => $chatId,
-            'document' => $filePath,
-            'caption' => $caption,
-        ]);
+        $siteUrl = config('app.url') . '/site/' . $slug;
+
+        try {
+            $this->telegram->sendMessage([
+                'chat_id' => $chatId,
+                'text' => "🎉 Ваш сайт готов!\n\nНейросеть создала уникальный дизайн и продающие тексты.\n\n🔗 Откройте ваш сайт: {$siteUrl}",
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('Не удалось отправить сообщение о готовности', ['error' => $e->getMessage()]);
+        }
+    }
+
+    public function sendErrorMessage(int $chatId): void
+    {
+        try {
+            $this->telegram->sendMessage([
+                'chat_id' => $chatId,
+                'text' => "⚠️ К сожалению, при создании сайта произошла ошибка. Попробуйте запустить генерацию еще раз командой /start.",
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('Не удалось отправить сообщение об ошибке', ['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Уведомление о начале генерации
+     */
+    public function sendGeneratingMessage(int $chatId): void
+    {
+        try {
+            $this->telegram->sendMessage([
+                'chat_id' => $chatId,
+                'text' => "⏳ Отлично! Нейросеть уже создает ваш уникальный сайт.\n\nЭто займет около минуты. Мы пришлем готовую ссылку, как только всё будет готово!",
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('Не удалось отправить сообщение о начале генерации', ['error' => $e->getMessage()]);
+        }
     }
 }

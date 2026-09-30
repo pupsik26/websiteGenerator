@@ -28,6 +28,9 @@ class StoreProjectRequest extends FormRequest
             'phone' => ['required', 'string', 'max:20', 'regex:/^[\+]?[0-9\s\-\(\)]+$/'],
             'messenger' => ['nullable', 'string', 'max:100'],
             'city' => ['required', 'string', 'max:100'],
+            'portfolio_link' => ['nullable', 'url', 'max:255'],
+            'telegram_user_id' => ['required', 'integer'],
+            'tg_user_data' => ['nullable', 'array'],
         ];
     }
 
