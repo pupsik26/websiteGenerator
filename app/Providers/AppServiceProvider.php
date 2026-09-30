@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Ai\Contracts\AiProviderInterface;
 use App\Ai\Providers\YandexGptProvider;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Facades\URL;
 use Telegram\Bot\Api;
 
 class AppServiceProvider extends ServiceProvider
@@ -29,6 +30,10 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        //
+        $appUrl = config('app.url', '');
+
+        if (str_starts_with($appUrl, 'https://') || str_contains($appUrl, 'ngrok')) {
+            URL::forceScheme('https');
+        }
     }
 }

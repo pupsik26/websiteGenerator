@@ -11,6 +11,7 @@ readonly class ProjectData
         public ?string $messenger,
         public string  $city,
         public ?string $portfolioLink,
+        public ?string $themePreference,
     ) {}
 
     /**
@@ -18,14 +19,7 @@ readonly class ProjectData
      */
     public static function fromRequest(array $data): self
     {
-        return new self(
-            nameNiche: $data['name_niche'],
-            services: $data['services'],
-            phone: $data['phone'],
-            messenger: $data['messenger'] ?? null,
-            city: $data['city'],
-            portfolioLink: $data['portfolio_link'] ?? null,
-        );
+        return self::fromArray($data);
     }
 
     /**
@@ -40,11 +34,12 @@ readonly class ProjectData
             messenger: $data['messenger'] ?? null,
             city: $data['city'],
             portfolioLink: $data['portfolio_link'] ?? null,
+            themePreference: $data['theme_preference'] ?? null,
         );
     }
 
     /**
-     * Преобразовать DTO обратно в массив для сохранения в БД
+     * Преобразовать DTO обратно в массив (snake_case) для сохранения в БД
      */
     public function toArray(): array
     {
@@ -55,6 +50,7 @@ readonly class ProjectData
             'messenger' => $this->messenger,
             'city' => $this->city,
             'portfolio_link' => $this->portfolioLink,
+            'theme_preference' => $this->themePreference,
         ];
     }
 }

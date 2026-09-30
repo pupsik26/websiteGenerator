@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Enums\ProjectStatus;
 use App\Enums\ProjectTheme;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -37,73 +39,58 @@ class Project extends Model
         ];
     }
 
-    /**
-     * @return BelongsTo
-     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
-    /**
-     * @return HasOne
-     */
     public function businessCard(): HasOne
     {
         return $this->hasOne(BusinessCard::class);
     }
 
-    public function getUrlAttribute(): string
+    /**
+     * ✅ Современный синтаксис аксессора (Laravel 9+)
+     * Позволяет обращаться к $project->url как к обычному свойству
+     */
+    protected function url(): Attribute
     {
-        return url("/site/{$this->slug}");
+        return Attribute::make(
+            get: fn () => url("/site/{$this->slug}"),
+        );
     }
 
     /**
-     * @param $query
-     * @return mixed
+     * ✅ Строгая типизация Builder для автодополнения в IDE
      */
-    public function scopePending($query): mixed
+    public function scopePending(Builder $query): Builder
     {
         return $query->where('status', ProjectStatus::PENDING);
     }
 
-    /**
-     * @param $query
-     * @return mixed
-     */
-    public function scopeCompleted($query): mixed
+    public function scopeCompleted(Builder $query): Builder
     {
         return $query->where('status', ProjectStatus::COMPLETED);
     }
 
-    /**
-     * @param $query
-     * @return mixed
-     */
-    public function scopeFailed($query): mixed
+    public function scopeFailed(Builder $query): Builder
     {
         return $query->where('status', ProjectStatus::FAILED);
     }
 
     /**
-     * @return bool
+     * Хелпер-методы для чистой логики в Blade и контроллерах
      */
     public function isCompleted(): bool
     {
         return $this->status === ProjectStatus::COMPLETED;
     }
 
-    /**
-     * @return bool
-     */
     public function isGenerating(): bool
     {
         return $this->status === ProjectStatus::GENERATING;
     }
 
-    /**
-     * @return bool
-     */
     public function isFailed(): bool
     {
         return $this->status === ProjectStatus::FAILED;

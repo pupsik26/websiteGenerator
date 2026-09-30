@@ -7,18 +7,23 @@ use App\Models\User;
 class UserService
 {
     /**
-     * Создать или обновить пользователя из Telegram
+     * Создать или обновить пользователя из данных Telegram
      */
     public function createOrUpdateFromTelegram(int $telegramId, array $userData): User
     {
+        $firstName = $userData['first_name'] ?? 'Пользователь';
+        $lastName = $userData['last_name'] ?? '';
+        $username = $userData['username'] ?? null;
+
+        $fullName = trim($firstName . ' ' . $lastName);
+
         return User::updateOrCreate(
             ['telegram_id' => $telegramId],
             [
-                'name' => trim(($userData['first_name'] ?? '') . ' ' . ($userData['last_name'] ?? '')),
-                'username' => $userData['username'] ?? null,
-                'first_name' => $userData['first_name'] ?? null,
-                'email' => null, // Email пока не обязателен
-                'password' => null, // Пароль не нужен для Telegram-авторизации
+                'name' => $fullName,
+                'first_name' => $firstName,
+                'last_name' => $lastName ?: null,
+                'username' => $username,
             ]
         );
     }
