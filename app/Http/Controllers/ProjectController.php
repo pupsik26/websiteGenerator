@@ -14,17 +14,18 @@ class ProjectController extends Controller
     public function __construct(
         private readonly ProjectService $projectService,
         private readonly UserService $userService,
+        private readonly TelegramService $telegramService,
     ) {}
 
     public function store(StoreProjectRequest $request): JsonResponse
     {
         $projectData = ProjectData::fromRequest($request->validated());
 
-        $telegramUserId = $request->input('telegram_user_id');
+        $telegramUserId = (int) $request->input('telegram_user_id');
         $tgUserData = $request->input('tg_user_data', []);
 
         $user = $this->userService->createOrUpdateFromTelegram(
-            (int) $telegramUserId,
+            $telegramUserId,
             [
                 'first_name' => $tgUserData['first_name'] ?? 'Пользователь',
                 'last_name' => $tgUserData['last_name'] ?? null,
@@ -34,8 +35,8 @@ class ProjectController extends Controller
 
         $project = $this->projectService->createProject($projectData, $user);
 
-        if ($user->telegram_id > 100000) {
-            app(TelegramService::class)->sendGeneratingMessage((int) $user->telegram_id);
+        if ($telegramUserId > 100000) {
+            $this->telegramService->sendGeneratingMessage($telegramUserId);
         }
 
         return response()->json([

@@ -18,8 +18,9 @@ class GenerateSiteJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public $timeout = 120;
-    public $tries = 3;
+    public int $timeout = 120;
+
+    public int $tries = 3;
 
     public function __construct(
         public Project $project
@@ -34,17 +35,18 @@ class GenerateSiteJob implements ShouldQueue
 
         try {
             $data = ProjectData::fromArray($this->project->raw_data);
+
             $aiContent = $aiService->generateLandingContent($data);
 
             $this->project->update([
                 'ai_content' => $aiContent,
-                'theme' => $this->resolveTheme($aiContent['theme_hint'] ?? null),
                 'status' => ProjectStatus::COMPLETED,
             ]);
 
             Log::info('Job: Сайт успешно сгенерирован', [
                 'project_id' => $this->project->id,
                 'slug' => $this->project->slug,
+                'theme' => $this->project->theme->value,
             ]);
 
             if ($this->project->user->telegram_id > 100000) {
@@ -54,51 +56,47 @@ class GenerateSiteJob implements ShouldQueue
                         $this->project->slug
                     );
                 } catch (\Throwable $e) {
-                    Log::warning('Не удалось уведомить пользователя (возможно, заблокировал бота)', [
+                    Log::warning('Не удалось отправить сообщение о готовности', [
                         'project_id' => $this->project->id,
-                        'telegram_id' => $this->project->user->telegram_id,
                         'error' => $e->getMessage()
                     ]);
                 }
             }
 
         } catch (\Throwable $e) {
-            $this->project->update([
-                'status' => ProjectStatus::FAILED,
-                'generation_error' => $e->getMessage(),
-            ]);
-
-            Log::error('Job: Ошибка генерации сайта', [
+            Log::warning("Job: Ошибка генерации (попытка {$this->attempts()}/{$this->tries})", [
                 'project_id' => $this->project->id,
                 'error' => $e->getMessage(),
             ]);
-
-            if ($this->project->user->telegram_id > 100000) {
-                try {
-                    $telegramService->sendErrorMessage((int) $this->project->user->telegram_id);
-                } catch (\Throwable $notifyError) {
-                    Log::warning('Не удалось отправить уведомление об ошибке', [
-                        'error' => $notifyError->getMessage()
-                    ]);
-                }
-            }
 
             throw $e;
         }
     }
 
-    private function resolveTheme(?string $themeHint): \App\Enums\ProjectTheme
+    /**
+     * Этот метод вызывается фреймворком ТОЛЬКО ОДИН РАЗ,
+     * когда все попытки ($tries) исчерпаны и задача окончательно провалена.
+     */
+    public function failed(\Throwable $exception): void
     {
-        if ($themeHint === null) {
-            return \App\Enums\ProjectTheme::MIDNIGHT;
-        }
+        Log::error('Job: Все попытки генерации исчерпаны. Задача провалена.', [
+            'project_id' => $this->project->id,
+            'error' => $exception->getMessage(),
+        ]);
 
-        foreach (\App\Enums\ProjectTheme::cases() as $theme) {
-            if ($theme->value === $themeHint) {
-                return $theme;
+        $this->project->update([
+            'status' => ProjectStatus::FAILED,
+            'generation_error' => $exception->getMessage(),
+        ]);
+
+        if ($this->project->user->telegram_id > 100000) {
+            try {
+                app(TelegramService::class)->sendErrorMessage((int) $this->project->user->telegram_id);
+            } catch (\Throwable $notifyError) {
+                Log::warning('Не удалось отправить финальное уведомление об ошибке', [
+                    'error' => $notifyError->getMessage()
+                ]);
             }
         }
-
-        return \App\Enums\ProjectTheme::MIDNIGHT;
     }
 }

@@ -71,26 +71,37 @@ class YandexGptProvider implements AiProviderInterface
             ]);
 
             return $content;
+
         } catch (AiGenerationException $e) {
             throw $e;
         } catch (\Throwable $e) {
             Log::error('YandexGPT API: неизвестная ошибка', [
                 'error' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
             ]);
-            throw AiGenerationException::apiError($e->getMessage());
+            throw AiGenerationException::apiError('Внутренняя ошибка при запросе к YandexGPT: ' . $e->getMessage());
         }
     }
 
     private function getIamToken(): string
     {
-        if (!file_exists($this->keyFilePath)) {
-            throw new \Exception("Файл ключа Yandex не найден по пути: {$this->keyFilePath}");
+        if (!file_exists($this->keyFilePath) || !is_readable($this->keyFilePath)) {
+            throw new \Exception("Файл ключа Yandex не найден или недоступен для чтения: {$this->keyFilePath}");
         }
 
-        $keyData = json_decode(file_get_contents($this->keyFilePath), true);
+        $fileContent = file_get_contents($this->keyFilePath);
+        if ($fileContent === false) {
+            throw new \Exception("Не удалось прочитать содержимое файла ключа Yandex.");
+        }
+
+        $keyData = json_decode($fileContent, true);
+        if (json_last_error() !== JSON_ERROR_NONE) {
+            throw new \Exception("Ошибка парсинга JSON файла ключа Yandex: " . json_last_error_msg());
+        }
 
         if (!isset($keyData['id'], $keyData['service_account_id'], $keyData['private_key'])) {
-            throw new \Exception("Неверный формат файла ключа Yandex.");
+            throw new \Exception("Неверный формат файла ключа Yandex. Отсутствуют обязательные поля (id, service_account_id, private_key).");
         }
 
         $now = time();
@@ -107,9 +118,11 @@ class YandexGptProvider implements AiProviderInterface
 
         $jwt = JWT::encode($payload, $keyData['private_key'], 'PS256', null, $headers);
 
-        $response = Http::withOptions(['proxy' => null])->post(self::IAM_URL, [
-            'jwt' => $jwt,
-        ]);
+        $response = Http::withOptions(['proxy' => null])
+            ->timeout(15)
+            ->post(self::IAM_URL, [
+                'jwt' => $jwt,
+            ]);
 
         if ($response->failed()) {
             throw AiGenerationException::apiError(
@@ -118,6 +131,12 @@ class YandexGptProvider implements AiProviderInterface
             );
         }
 
-        return $response->json('iamToken');
+        $iamToken = $response->json('iamToken');
+
+        if (empty($iamToken)) {
+            throw new \Exception("Yandex вернул успешный ответ, но поле 'iamToken' отсутствует.");
+        }
+
+        return $iamToken;
     }
 }

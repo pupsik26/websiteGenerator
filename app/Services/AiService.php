@@ -6,12 +6,11 @@ use App\Ai\Contracts\AiProviderInterface;
 use App\Ai\Exceptions\AiGenerationException;
 use App\Ai\Prompts\LandingPromptBuilder;
 use App\DTO\ProjectData;
-use App\Enums\ProjectTheme;
 use Illuminate\Support\Facades\Log;
 
 class AiService
 {
-    private const MAX_ATTEMPTS = 3;
+    private const int MAX_ATTEMPTS = 3;
 
     public function __construct(
         private readonly AiProviderInterface $aiProvider,
@@ -21,7 +20,6 @@ class AiService
     public function generateLandingContent(ProjectData $data): array
     {
         $prompt = $this->promptBuilder->buildForLanding($data);
-
         $lastException = null;
 
         for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; $attempt++) {
@@ -35,14 +33,18 @@ class AiService
 
                 Log::info('AI генерация: успешно', [
                     'attempt' => $attempt,
-                    'theme' => $content['theme_hint'] ?? 'unknown',
                 ]);
 
                 return $content;
-            } catch (AiGenerationException $e) {
+            } catch (\Throwable $e) {
                 $lastException = $e;
+
+                $errorMsg = $e instanceof AiGenerationException
+                    ? $e->getMessage()
+                    : 'Системная ошибка: ' . $e->getMessage();
+
                 Log::warning("AI генерация: попытка {$attempt} не удалась", [
-                    'error' => $e->getMessage(),
+                    'error' => $errorMsg,
                 ]);
 
                 if ($attempt < self::MAX_ATTEMPTS) {
@@ -51,13 +53,12 @@ class AiService
             }
         }
 
-        throw $lastException;
+        throw $lastException ?? new AiGenerationException('Неизвестная ошибка генерации');
     }
 
     private function parseJsonResponse(string $response): array
     {
-        $cleaned = preg_replace('/^```json\s*/i', '', $response);
-        $cleaned = preg_replace('/^```\s*/', '', $cleaned);
+        $cleaned = preg_replace('/^```(?:json)?\s*/i', '', trim($response));
         $cleaned = preg_replace('/\s*```\s*$/', '', $cleaned);
         $cleaned = trim($cleaned);
 
@@ -78,25 +79,39 @@ class AiService
 
     private function validateStructure(array $data): void
     {
-        $required = ['hero', 'services', 'about', 'theme_hint'];
+        $requiredFields = ['hero', 'services', 'about'];
 
-        foreach ($required as $field) {
+        foreach ($requiredFields as $field) {
             if (!isset($data[$field])) {
-                throw AiGenerationException::invalidJson(
-                    "Отсутствует обязательное поле: {$field}"
-                );
+                throw AiGenerationException::invalidJson("Отсутствует обязательное поле: {$field}");
             }
         }
 
-        if (!is_array($data['services']) || empty($data['services'])) {
-            throw AiGenerationException::invalidJson("services должен быть непустым массивом");
+        $heroFields = ['headline', 'subheadline', 'cta_button'];
+        foreach ($heroFields as $field) {
+            if (!isset($data['hero'][$field])) {
+                throw AiGenerationException::invalidJson("В hero отсутствует поле: {$field}");
+            }
         }
 
-        // Валидация темы через Enum
-        $validThemes = ProjectTheme::values();
-        if (!in_array($data['theme_hint'], $validThemes, true)) {
-            // Если ИИ вернул неправильную тему — подменяем на дефолтную
-            $data['theme_hint'] = ProjectTheme::MIDNIGHT->value;
+        $aboutFields = ['title', 'text'];
+        foreach ($aboutFields as $field) {
+            if (!isset($data['about'][$field])) {
+                throw AiGenerationException::invalidJson("В about отсутствует поле: {$field}");
+            }
+        }
+
+        if (!is_array($data['services']) || count($data['services']) === 0) {
+            throw AiGenerationException::invalidJson("Поле services должно быть непустым массивом");
+        }
+
+        $serviceFields = ['title', 'description', 'icon'];
+        foreach ($data['services'] as $index => $service) {
+            foreach ($serviceFields as $field) {
+                if (!isset($service[$field])) {
+                    throw AiGenerationException::invalidJson("В услуге #{$index} отсутствует поле: {$field}");
+                }
+            }
         }
     }
 }

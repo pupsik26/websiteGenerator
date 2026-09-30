@@ -8,12 +8,9 @@ use Illuminate\Support\Facades\Log;
 
 class TelegramService
 {
-    protected Api $telegram;
-
-    public function __construct()
-    {
-        $this->telegram = new Api(config('telegram.bot_token'));
-    }
+    public function __construct(
+        protected Api $telegram
+    ) {}
 
     public function sendWelcomeMessage(int $chatId): void
     {
