@@ -6,7 +6,6 @@ use App\DTO\ProjectData;
 use App\Enums\ProjectStatus;
 use App\Models\Project;
 use App\Services\AiService;
-use App\Services\ProjectService;
 use App\Services\TelegramService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -20,21 +19,15 @@ class GenerateSiteJob implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $timeout = 120;
+
     public int $tries = 3;
 
     public function __construct(
         public Project $project
     ) {}
 
-    /**
-     * ✅ ВАЖНО: ProjectService внедряется СЮДА, а не в конструктор.
-     * Laravel сам подставит его при выполнении Job'а.
-     */
-    public function handle(
-        AiService $aiService,
-        TelegramService $telegramService,
-        ProjectService $projectService
-    ): void {
+    public function handle(AiService $aiService, TelegramService $telegramService): void
+    {
         $this->project->update([
             'status' => ProjectStatus::GENERATING,
             'generation_error' => null,
@@ -42,14 +35,13 @@ class GenerateSiteJob implements ShouldQueue
 
         try {
             $data = ProjectData::fromArray($this->project->raw_data);
+
             $aiContent = $aiService->generateLandingContent($data);
 
             $this->project->update([
                 'ai_content' => $aiContent,
                 'status' => ProjectStatus::COMPLETED,
             ]);
-
-            $projectService->invalidateProjectCache($this->project);
 
             Log::info('Job: Сайт успешно сгенерирован', [
                 'project_id' => $this->project->id,
@@ -82,7 +74,8 @@ class GenerateSiteJob implements ShouldQueue
     }
 
     /**
-     * Вызывается ТОЛЬКО ОДИН РАЗ, когда все попытки исчерпаны.
+     * Этот метод вызывается фреймворком ТОЛЬКО ОДИН РАЗ,
+     * когда все попытки ($tries) исчерпаны и задача окончательно провалена.
      */
     public function failed(\Throwable $exception): void
     {
@@ -95,8 +88,6 @@ class GenerateSiteJob implements ShouldQueue
             'status' => ProjectStatus::FAILED,
             'generation_error' => $exception->getMessage(),
         ]);
-
-        app(ProjectService::class)->invalidateProjectCache($this->project);
 
         if ($this->project->user->telegram_id > 100000) {
             try {
