@@ -4,27 +4,21 @@ namespace App\Http\Controllers;
 
 use App\Enums\ProjectStatus;
 use App\Models\Project;
-use App\Services\ProjectService;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Contracts\View\View;
 
 class SiteController extends Controller
 {
-
-    public function __construct(
-        private readonly ProjectService $projectService,
-    ) {}
-
     /**
      * @param string $slug
      * @return Factory|View
      */
-    public function show(string $slug)
+    public function show(string $slug): Factory|View
     {
-        $project = $this->projectService->getProjectBySlug($slug);
+        $project = Project::where('slug', $slug)->firstOrFail();
 
-        if (!$project || !$project->isCompleted()) {
-            abort(404);
+        if ($project->status !== ProjectStatus::COMPLETED) {
+            abort(404, 'Сайт еще не готов или произошла ошибка генерации.');
         }
 
         return view('site.show', compact('project'));
