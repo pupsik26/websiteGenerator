@@ -5,6 +5,7 @@ namespace App\Ai\Providers;
 use App\Ai\Contracts\AiProviderInterface;
 use App\Ai\Exceptions\AiGenerationException;
 use Firebase\JWT\JWT;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -86,57 +87,56 @@ class YandexGptProvider implements AiProviderInterface
 
     private function getIamToken(): string
     {
-        if (!file_exists($this->keyFilePath) || !is_readable($this->keyFilePath)) {
-            throw new \Exception("Файл ключа Yandex не найден или недоступен для чтения: {$this->keyFilePath}");
-        }
+        $cacheKey = 'yandex:iam_token';
 
-        $fileContent = file_get_contents($this->keyFilePath);
-        if ($fileContent === false) {
-            throw new \Exception("Не удалось прочитать содержимое файла ключа Yandex.");
-        }
+        return Cache::remember($cacheKey, 3000, function () {
 
-        $keyData = json_decode($fileContent, true);
-        if (json_last_error() !== JSON_ERROR_NONE) {
-            throw new \Exception("Ошибка парсинга JSON файла ключа Yandex: " . json_last_error_msg());
-        }
+            if (!file_exists($this->keyFilePath) || !is_readable($this->keyFilePath)) {
+                throw new \Exception("Файл ключа Yandex недоступен: {$this->keyFilePath}");
+            }
 
-        if (!isset($keyData['id'], $keyData['service_account_id'], $keyData['private_key'])) {
-            throw new \Exception("Неверный формат файла ключа Yandex. Отсутствуют обязательные поля (id, service_account_id, private_key).");
-        }
+            $fileContent = file_get_contents($this->keyFilePath);
+            if ($fileContent === false) {
+                throw new \Exception("Не удалось прочитать файл ключа Yandex.");
+            }
 
-        $now = time();
-        $payload = [
-            'aud' => 'https://iam.api.cloud.yandex.net/iam/v1/tokens',
-            'iss' => $keyData['service_account_id'],
-            'iat' => $now,
-            'exp' => $now + 3600,
-        ];
+            $keyData = json_decode($fileContent, true);
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                throw new \Exception("Ошибка парсинга JSON: " . json_last_error_msg());
+            }
 
-        $headers = [
-            'kid' => $keyData['id'],
-        ];
+            if (!isset($keyData['id'], $keyData['service_account_id'], $keyData['private_key'])) {
+                throw new \Exception("Неверный формат файла ключа Yandex.");
+            }
 
-        $jwt = JWT::encode($payload, $keyData['private_key'], 'PS256', null, $headers);
+            $now = time();
+            $payload = [
+                'aud' => 'https://iam.api.cloud.yandex.net/iam/v1/tokens',
+                'iss' => $keyData['service_account_id'],
+                'iat' => $now,
+                'exp' => $now + 3600,
+            ];
 
-        $response = Http::withOptions(['proxy' => null])
-            ->timeout(15)
-            ->post(self::IAM_URL, [
-                'jwt' => $jwt,
-            ]);
+            $headers = ['kid' => $keyData['id']];
+            $jwt = JWT::encode($payload, $keyData['private_key'], 'PS256', null, $headers);
 
-        if ($response->failed()) {
-            throw AiGenerationException::apiError(
-                'Не удалось получить IAM-токен: ' . $response->body(),
-                $response->status()
-            );
-        }
+            $response = Http::withOptions(['proxy' => null])
+                ->timeout(15)
+                ->post(self::IAM_URL, ['jwt' => $jwt]);
 
-        $iamToken = $response->json('iamToken');
+            if ($response->failed()) {
+                throw AiGenerationException::apiError(
+                    'Не удалось получить IAM-токен: ' . $response->body(),
+                    $response->status()
+                );
+            }
 
-        if (empty($iamToken)) {
-            throw new \Exception("Yandex вернул успешный ответ, но поле 'iamToken' отсутствует.");
-        }
+            $iamToken = $response->json('iamToken');
+            if (empty($iamToken)) {
+                throw new \Exception("Поле 'iamToken' отсутствует в ответе.");
+            }
 
-        return $iamToken;
+            return $iamToken;
+        });
     }
 }
