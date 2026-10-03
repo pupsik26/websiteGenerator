@@ -13,8 +13,7 @@ class StoreProjectRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        // todo Для MVP разрешаем всем.
-        // В продакшене здесь должна быть проверка Telegram WebApp initData
+        // на middleware \App\Http\Middleware\ValidateTelegramInitData уже чекаем
         return true;
     }
 
