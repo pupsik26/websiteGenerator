@@ -7,12 +7,30 @@ services:
         container_name: website_php
         volumes:
             - .:/var/www/html
-        environment:
-            # Указываем Docker использовать твой локальный HTTP-прокси для внешних запросов
-            - HTTP_PROXY=http://host.docker.internal:10809
-            - HTTPS_PROXY=http://host.docker.internal:10809
-            # Запрещаем использовать прокси для Яндекса и локальных сервисов Docker
-            - NO_PROXY=localhost,127.0.0.1,mysql,redis,.yandex.net,.yandexcloud.net
+        environment: &proxy_env
+            # Локальный HTTP-прокси для внешних запросов задаётся в .env (DOCKER_HTTP_PROXY),
+            # например http://host.docker.internal:10809. Пусто — без прокси.
+            - HTTP_PROXY=${DOCKER_HTTP_PROXY:-}
+            - HTTPS_PROXY=${DOCKER_HTTP_PROXY:-}
+            # Яндекс, сервисы Docker и локальный API ngrok — всегда напрямую
+            - NO_PROXY=localhost,127.0.0.1,mysql,redis,host.docker.internal,.yandex.net,.yandexcloud.net
+        networks:
+            - website_network
+        depends_on:
+            - mysql
+            - redis
+
+    # Воркер очереди: без него сайты не генерируются (GenerateSiteJob)
+    queue:
+        build:
+            context: .
+            dockerfile: docker/php/Dockerfile
+        container_name: website_queue
+        command: php artisan queue:work --tries=3 --sleep=3 --max-time=3600
+        restart: unless-stopped
+        volumes:
+            - .:/var/www/html
+        environment: *proxy_env
         networks:
             - website_network
         depends_on:
@@ -37,8 +55,9 @@ services:
     mysql:
         image: mysql:8.0
         container_name: website_mysql
+        # Только с этого компьютера: снаружи база недоступна
         ports:
-            - "3306:3306"
+            - "127.0.0.1:3306:3306"
         environment:
             MYSQL_ROOT_PASSWORD: root_password
             MYSQL_DATABASE: laravel
@@ -53,8 +72,9 @@ services:
     redis:
         image: redis:7-alpine
         container_name: website_redis
+        # Redis без пароля — поэтому порт открыт только для localhost
         ports:
-            - "6379:6379"
+            - "127.0.0.1:6379:6379"
         networks:
             - website_network
 

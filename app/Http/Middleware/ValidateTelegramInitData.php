@@ -7,55 +7,45 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-readonly class ValidateTelegramInitData
+/**
+ * Проверяет подпись initData из Telegram Mini App.
+ *
+ * Проверенный пользователь кладётся в $request->attributes['telegram_user'] и
+ * НЕ смешивается с данными тела запроса: всё, что прислал клиент, считается
+ * недоверенным, а ID пользователя берётся только из подписанного initData.
+ */
+class ValidateTelegramInitData
 {
+    public const ATTRIBUTE = 'telegram_user';
+
     public function __construct(
-        private TelegramInitDataService $initDataService
+        private readonly TelegramInitDataService $initDataService,
     ) {}
 
     public function handle(Request $request, Closure $next): Response
     {
-        $jsonData = json_decode($request->getContent(), true) ?: [];
+        $initData = $request->header('X-Telegram-Init-Data') ?? $request->input('init_data');
 
-        $initData = $jsonData['init_data']
-            ?? $request->header('X-Telegram-Init-Data')
-            ?? $request->input('init_data');
-
-        if (!is_string($initData) || $initData === '') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Невалидная или отсутствующая подпись initData',
-            ], 401);
+        if (! is_string($initData) || $initData === '') {
+            return $this->unauthorized();
         }
 
-        $validatedUser = $this->initDataService->validate($initData);
+        $telegramUser = $this->initDataService->validate($initData);
 
-        if (empty($initData) || $validatedUser === null) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Невалидная или отсутствующая подпись initData',
-            ], 401);
+        if (! is_array($telegramUser) || empty($telegramUser['id'])) {
+            return $this->unauthorized();
         }
 
-        // ✅ Используем результат одного вызова
-        $request->merge([
-            'telegram_user_id' => $validatedUser['id'] ?? null,
-            'tg_user_data' => [
-                'first_name' => $validatedUser['first_name'] ?? null,
-                'last_name' => $validatedUser['last_name'] ?? null,
-                'username' => $validatedUser['username'] ?? null,
-            ],
-        ]);
-
-        $request->initialize(
-            $request->query->all(),
-            $jsonData,
-            $request->attributes->all(),
-            $request->cookies->all(),
-            $request->files->all(),
-            $request->server->all()
-        );
+        $request->attributes->set(self::ATTRIBUTE, $telegramUser);
 
         return $next($request);
+    }
+
+    private function unauthorized(): Response
+    {
+        return response()->json([
+            'success' => false,
+            'message' => 'Невалидная или отсутствующая подпись initData',
+        ], 401);
     }
 }

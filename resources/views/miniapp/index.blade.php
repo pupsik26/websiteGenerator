@@ -2,7 +2,6 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Создать сайт</title>
 
@@ -31,7 +30,7 @@
 
     <div class="form-group">
         <label>Ссылка на примеры работ / Портфолио</label>
-        <input type="url" name="portfolio_link" placeholder="https://instagram.com/... или ссылка на фото">
+        <input type="url" name="portfolio_link" placeholder="https://..." inputmode="url">
     </div>
 
     <div class="form-group">
@@ -49,10 +48,6 @@
         <input type="text" name="city" placeholder="Москва" required>
     </div>
 
-    @php
-        use App\Enums\ProjectTheme;
-        $themes = ProjectTheme::cases();
-    @endphp
     <div class="form-group">
         <label>Выберите тему дизайна *</label>
         <div class="theme-selector">

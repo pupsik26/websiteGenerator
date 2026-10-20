@@ -19,7 +19,8 @@ readonly class ProjectService
      */
     public function createProject(ProjectData $data, User $user): Project
     {
-        $theme = ProjectTheme::tryFrom($data->themePreference) ?? ProjectTheme::MIDNIGHT;
+        $theme = ($data->themePreference ? ProjectTheme::tryFrom($data->themePreference) : null)
+            ?? ProjectTheme::MIDNIGHT;
 
         $project = Project::create([
             'user_id' => $user->id,
@@ -38,7 +39,10 @@ readonly class ProjectService
             'theme' => $theme->value,
         ]);
 
-        GenerateSiteJob::dispatch($project);
+        // Адрес сайта фиксируем сейчас, в веб-запросе: route() берёт домен, на который пришла
+        // заявка (актуальный адрес ngrok при локальной разработке). Воркер очереди читает
+        // APP_URL один раз при старте и после смены адреса выдал бы старую ссылку.
+        GenerateSiteJob::dispatch($project, route('site.show', $project->slug));
 
         return $project->fresh();
     }
@@ -54,14 +58,13 @@ readonly class ProjectService
     }
 
     /**
-     * Возвращает случайную структуру макета для разнообразия.
+     * Случайный порядок блоков для разнообразия (выводится в site/show.blade.php).
      */
     private function getDefaultLayout(): array
     {
         $layouts = [
-            ['hero-a', 'services', 'about', 'contacts'],
-            ['hero-b', 'services', 'about', 'contacts'],
-            ['hero-c', 'about', 'services', 'contacts'],
+            ['hero', 'services', 'about', 'contacts'],
+            ['hero', 'about', 'services', 'contacts'],
         ];
 
         return $layouts[array_rand($layouts)];

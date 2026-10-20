@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\ProjectTheme;
+use App\Http\Middleware\ValidateTelegramInitData;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -26,16 +27,23 @@ class StoreProjectRequest extends FormRequest
             'name_niche' => ['required', 'string', 'max:255'],
             'services' => ['required', 'string', 'max:1000'],
             'phone' => ['required', 'string', 'max:20', 'regex:/^[\+]?[0-9\s\-\(\)]+$/'],
-            'messenger' => ['nullable', 'string', 'max:100'],
+            // Telegram-ник (@username) или номер телефона для WhatsApp
+            'messenger' => ['nullable', 'string', 'max:100', 'regex:/^(@?[A-Za-z][A-Za-z0-9_]{4,31}|\+?[0-9\s\-\(\)]{7,20})$/'],
             'city' => ['required', 'string', 'max:100'],
-            'portfolio_link' => ['nullable', 'url', 'max:255'],
+            'portfolio_link' => ['nullable', 'url:http,https', 'max:255'],
             'theme_preference' => ['nullable', 'string', Rule::in(ProjectTheme::values())],
-            'telegram_user_id' => ['required', 'integer', 'min:100000'],
-            'tg_user_data' => ['nullable', 'array'],
-            'tg_user_data.first_name' => ['nullable', 'string', 'max:100'],
-            'tg_user_data.last_name' => ['nullable', 'string', 'max:100'],
-            'tg_user_data.username' => ['nullable', 'string', 'max:100'],
         ];
+    }
+
+    /**
+     * Пользователь Telegram из проверенного initData (кладёт middleware ValidateTelegramInitData).
+     * Никогда не берите ID пользователя из тела запроса — его может подделать клиент.
+     *
+     * @return array{id: int, first_name?: string, last_name?: string, username?: string}
+     */
+    public function telegramUser(): array
+    {
+        return (array) $this->attributes->get(ValidateTelegramInitData::ATTRIBUTE, []);
     }
 
     /**
@@ -57,13 +65,12 @@ class StoreProjectRequest extends FormRequest
             'city.required' => 'Укажите город',
             'city.max' => 'Название города не должно превышать 100 символов',
 
-            'portfolio_link.url' => 'Ссылка на портфолио должна быть валидным URL',
+            'messenger.regex' => 'Укажите Telegram-ник (@username) или номер телефона',
+
+            'portfolio_link.url' => 'Ссылка на портфолио должна начинаться с http:// или https://',
             'portfolio_link.max' => 'Ссылка не должна превышать 255 символов',
 
             'theme_preference.in' => 'Выбрана недоступная тема дизайна',
-
-            'telegram_user_id.required' => 'Не удалось определить ваш аккаунт Telegram',
-            'telegram_user_id.min' => 'Некорректный идентификатор пользователя',
         ];
     }
 

@@ -2,86 +2,81 @@
 
 namespace Database\Seeders;
 
+use App\Enums\ProjectStatus;
+use App\Enums\ProjectTheme;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 
+/**
+ * Демо-проекты с готовым контентом: их страницы /site/{slug} сразу открываются.
+ */
 class ProjectSeeder extends Seeder
 {
     public function run(): void
     {
-        // Создаем тестового пользователя
-        $user = User::firstOrCreate(
+        $user = User::updateOrCreate(
             ['telegram_id' => 123456789],
             [
                 'name' => 'Иван Тестовый',
                 'username' => 'test_user',
                 'first_name' => 'Иван',
-                'email' => 'test@example.com',
+                'last_name' => 'Тестовый',
             ]
         );
 
-        // Набор тестовых проектов для разных ниш
         $projects = [
-            [
-                'name_niche' => 'Иван Петров, ремонт стиральных машин',
-                'services' => 'Замена подшипника, устранение течи, чистка фильтра',
-                'phone' => '+79991234567',
-                'messenger' => '@ivan_remont',
-                'city' => 'Москва',
-            ],
-            [
-                'name_niche' => 'Анна Сидорова, маникюр и педикюр',
-                'services' => 'Классический маникюр, аппаратный маникюр, покрытие гель-лаком',
-                'phone' => '+79997654321',
-                'messenger' => '@anna_nails',
-                'city' => 'Санкт-Петербург',
-            ],
-            [
-                'name_niche' => 'Дмитрий Волков, репетитор по математике',
-                'services' => 'Подготовка к ЕГЭ, помощь с домашними заданиями, олимпиадная математика',
-                'phone' => '+79991112233',
-                'messenger' => '+79991112233',
-                'city' => 'Казань',
-            ],
-            [
-                'name_niche' => 'Елена Кузнецова, свадебный фотограф',
-                'services' => 'Свадебная съемка, love story, семейная фотосессия',
-                'phone' => '+79994445566',
-                'messenger' => '@elena_photo',
-                'city' => 'Екатеринбург',
-            ],
-            [
-                'name_niche' => 'Сергей Иванов, сантехник',
-                'services' => 'Замена труб, устранение засоров, установка сантехники',
-                'phone' => '+79997778899',
-                'messenger' => '@sergey_santehnik',
-                'city' => 'Новосибирск',
-            ],
+            ['Иван Петров, ремонт стиральных машин', 'Замена подшипника, устранение течи, чистка фильтра', '+79991234567', '@ivan_remont', 'Москва'],
+            ['Анна Сидорова, маникюр и педикюр', 'Классический маникюр, аппаратный маникюр, покрытие гель-лаком', '+79997654321', '@anna_nails', 'Санкт-Петербург'],
+            ['Дмитрий Волков, репетитор по математике', 'Подготовка к ЕГЭ, помощь с домашними заданиями, олимпиадная математика', '+79991112233', '+79991112233', 'Казань'],
+            ['Елена Кузнецова, свадебный фотограф', 'Свадебная съемка, love story, семейная фотосессия', '+79994445566', '@elena_photo', 'Екатеринбург'],
+            ['Сергей Иванов, сантехник', 'Замена труб, устранение засоров, установка сантехники', '+79997778899', '@sergey_santehnik', 'Новосибирск'],
+            ['Ольга Морозова, клининг', 'Генеральная уборка, мойка окон, уборка после ремонта', '+79990001122', '@olga_clean', 'Самара'],
         ];
 
-        $themes = ['midnight', 'sunset', 'forest', 'lavender', 'mono'];
+        $themes = ProjectTheme::cases();
         $layouts = [
-            ['hero-a', 'services', 'about', 'contacts'],
-            ['hero-b', 'services', 'about', 'contacts'],
-            ['hero-c', 'about', 'services', 'contacts'],
-            ['hero-a', 'services', 'contacts'],
-            ['hero-b', 'about', 'services', 'contacts'],
+            ['hero', 'services', 'about', 'contacts'],
+            ['hero', 'about', 'services', 'contacts'],
         ];
 
-        foreach ($projects as $index => $data) {
+        foreach ($projects as $index => [$nameNiche, $services, $phone, $messenger, $city]) {
+            $serviceTitles = array_map('trim', explode(',', $services));
+
             Project::create([
                 'user_id' => $user->id,
-                'slug' => Str::slug($data['name_niche']) . '-' . Str::random(5),
-                'raw_data' => $data,
-                'ai_content' => null, // Будет заполнено на Этапе 4
-                'theme' => $themes[$index],
-                'layout' => $layouts[$index],
+                'slug' => Str::slug($nameNiche).'-'.Str::lower(Str::random(6)),
+                'raw_data' => [
+                    'name_niche' => $nameNiche,
+                    'services' => $services,
+                    'phone' => $phone,
+                    'messenger' => $messenger,
+                    'city' => $city,
+                ],
+                'ai_content' => [
+                    'hero' => [
+                        'headline' => Str::after($nameNiche, ', ').' — быстро и с гарантией',
+                        'subheadline' => "Работаю в городе {$city}. Честные цены, сроки в договоре.",
+                        'cta_button' => 'Позвонить',
+                    ],
+                    'services' => array_map(fn (string $title) => [
+                        'title' => Str::ucfirst($title),
+                        'description' => 'Сделаю аккуратно и в срок.',
+                        'icon' => '✅',
+                    ], $serviceTitles),
+                    'about' => [
+                        'title' => 'Обо мне',
+                        'text' => 'Демо-текст: здесь нейросеть расскажет об опыте и подходе мастера.',
+                    ],
+                ],
+                'theme' => $themes[$index % count($themes)],
+                'layout' => $layouts[$index % count($layouts)],
+                'status' => ProjectStatus::COMPLETED,
                 'is_premium' => false,
             ]);
         }
 
-        $this->command->info('✅ Создано 5 тестовых проектов');
+        $this->command?->info('✅ Создано '.count($projects).' демо-проектов');
     }
 }

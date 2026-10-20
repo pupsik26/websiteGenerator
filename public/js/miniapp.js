@@ -1,82 +1,101 @@
 document.addEventListener('DOMContentLoaded', () => {
     const tg = window.Telegram?.WebApp;
-    if (!tg) return;
+    const form = document.getElementById('createForm');
+    const loader = document.getElementById('loader');
+
+    if (!form || !loader) return;
+
+    // Страницу открыли не из Telegram — объясняем, а не показываем молча пустую форму
+    if (!tg || !tg.initData) {
+        const notice = document.createElement('p');
+        notice.style.cssText = 'padding:12px;margin-bottom:16px;border-radius:8px;background:#fef3c7;color:#92400e;';
+        notice.textContent = 'Откройте эту страницу через бота в Telegram, чтобы создать сайт.';
+        form.prepend(notice);
+        return;
+    }
 
     tg.ready();
     tg.expand();
 
-    const form = document.getElementById('createForm');
-    const loader = document.getElementById('loader');
     const mainButton = tg.MainButton;
+    const defaultButtonText = '✨ Сгенерировать сайт';
 
-    if (!form || !loader) return;
-
-    mainButton.setText('✨ Сгенерировать сайт');
+    mainButton.setText(defaultButtonText);
     mainButton.show();
 
-    async function handleSubmit() {
-        const rawData = tg.initData;
-        if (!rawData) {
-            return tg.showAlert('Ошибка: перезапустите Mini App.');
-        }
+    let isSubmitting = false;
 
-        const getVal = (name) => document.querySelector(`[name="${name}"]`)?.value || '';
+    const getVal = (name) => {
+        const checked = form.querySelector(`[name="${name}"]:checked`);
+        if (checked) return checked.value;
+        return form.querySelector(`[name="${name}"]`)?.value.trim() || '';
+    };
+
+    // Собираем ошибки валидации Laravel (422) в читаемый текст
+    const formatErrors = (result) => {
+        if (result?.errors) {
+            return Object.values(result.errors).flat().join('\n');
+        }
+        return result?.message || 'Ошибка сервера';
+    };
+
+    const resetButton = () => {
+        isSubmitting = false;
+        mainButton.hideProgress();
+        mainButton.setText(defaultButtonText);
+        loader.style.display = 'none';
+    };
+
+    async function handleSubmit() {
+        if (isSubmitting) return;
+
         const data = {
             name_niche: getVal('name_niche'),
             services: getVal('services'),
             phone: getVal('phone'),
             city: getVal('city'),
-            portfolio_link: getVal('portfolio_link'),
-            messenger: getVal('messenger'),
+            portfolio_link: getVal('portfolio_link') || null,
+            messenger: getVal('messenger') || null,
             theme_preference: getVal('theme_preference') || 'midnight',
         };
 
         if (!data.name_niche || !data.services || !data.phone || !data.city) {
-            return tg.showAlert('Пожалуйста, заполните все обязательные поля');
+            tg.showAlert('Пожалуйста, заполните все обязательные поля');
+            return;
         }
 
-        const user = tg.initDataUnsafe?.user;
-        if (!user?.id) {
-            return tg.showAlert('Ошибка: данные пользователя не найдены');
-        }
-
-        const payload = {
-            ...data,
-            telegram_user_id: parseInt(user.id),
-            tg_user_data: {
-                first_name: user.first_name || 'User',
-                last_name: user.last_name || null,
-                username: user.username || null,
-            },
-            init_data: rawData,
-        };
-
+        isSubmitting = true;
         loader.style.display = 'flex';
         mainButton.showProgress();
         mainButton.setText('Создаем магию...');
 
         try {
-            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+            // Пользователь определяется на сервере по подписанному initData,
+            // поэтому ID пользователя в теле запроса не передаём.
             const response = await fetch('/api/projects', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'Accept': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken || '',
+                    'X-Telegram-Init-Data': tg.initData,
                 },
-                body: JSON.stringify(payload),
+                body: JSON.stringify(data),
             });
 
-            const result = await response.json();
-            if (!response.ok) throw new Error(result.message || 'Ошибка сервера');
+            const result = await response.json().catch(() => ({}));
+
+            if (response.status === 429) {
+                throw new Error('Слишком много заявок. Попробуйте через минуту.');
+            }
+            if (!response.ok) {
+                throw new Error(formatErrors(result));
+            }
 
             mainButton.hideProgress();
-            tg.showAlert('✅ Заявка принята!\n\nСсылка на сайт придет в этот чат.');
-            tg.close();
+            // Закрываем Mini App только после того, как пользователь прочитал сообщение
+            tg.showAlert('✅ Заявка принята!\n\nСсылка на сайт придет в этот чат.', () => tg.close());
         } catch (error) {
-            mainButton.hideProgress();
-            loader.style.display = 'none';
-            mainButton.setText('✨ Сгенерировать сайт');
+            resetButton();
             tg.showAlert('Ошибка: ' + error.message);
         }
     }

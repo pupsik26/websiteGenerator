@@ -21,6 +21,8 @@ return new class extends Migration
     {
         Schema::table('users', function (Blueprint $table) {
             $table->dropColumn(['telegram_id', 'username', 'first_name']);
+            // email и password намеренно остаются nullable: у пользователей из Telegram их нет,
+            // и возврат NOT NULL сломал бы откат на базе с такими пользователями.
         });
     }
 };
