@@ -2,18 +2,29 @@
 
 namespace App\Jobs;
 
+use App\Ai\Exceptions\AiGenerationException;
 use App\DTO\ProjectData;
 use App\Enums\ProjectStatus;
 use App\Models\Project;
 use App\Services\AiService;
-use App\Services\TelegramService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
+/**
+ * Генерация контента сайта.
+ *
+ * Тайминги согласованы:
+ *   - один запрос к YandexGPT: до 60 с (+ до 15 с на IAM-токен);
+ *   - $timeout = 120 с — с запасом на один такой запрос;
+ *   - retry_after очереди (config/queue.php) = 180 с > $timeout, иначе задачу возьмёт второй воркер;
+ *   - всего не больше $tries = 3 запросов к ИИ на проект.
+ */
 class GenerateSiteJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
@@ -22,81 +33,106 @@ class GenerateSiteJob implements ShouldQueue
 
     public int $tries = 3;
 
+    /** Паузы между попытками, секунды */
+    public array $backoff = [10, 30];
+
+    public bool $failOnTimeout = true;
+
+    /**
+     * @param string|null $siteUrl Публичная ссылка на сайт, вычисленная при создании проекта.
+     *                             null — построить из APP_URL.
+     */
     public function __construct(
-        public Project $project
+        public Project $project,
+        public ?string $siteUrl = null,
     ) {}
 
-    public function handle(AiService $aiService, TelegramService $telegramService): void
+    /**
+     * Не даём двум воркерам одновременно генерировать один и тот же проект.
+     */
+    public function middleware(): array
     {
+        return [
+            (new WithoutOverlapping((string) $this->project->id))
+                ->dontRelease()
+                ->expireAfter($this->timeout + 60),
+        ];
+    }
+
+    public function handle(AiService $aiService): void
+    {
+        $this->project->refresh();
+
+        // Задача могла прийти повторно, когда сайт уже готов
+        if ($this->project->isCompleted()) {
+            return;
+        }
+
         $this->project->update([
             'status' => ProjectStatus::GENERATING,
             'generation_error' => null,
         ]);
 
         try {
-            $data = ProjectData::fromArray($this->project->raw_data);
-
-            $aiContent = $aiService->generateLandingContent($data);
-
-            $this->project->update([
-                'ai_content' => $aiContent,
-                'status' => ProjectStatus::COMPLETED,
-            ]);
-
-            Log::info('Job: Сайт успешно сгенерирован', [
-                'project_id' => $this->project->id,
-                'slug' => $this->project->slug,
-                'theme' => $this->project->theme->value,
-            ]);
-
-            if ($this->project->user->telegram_id > 100000) {
-                try {
-                    $telegramService->sendSiteReadyMessage(
-                        (int) $this->project->user->telegram_id,
-                        $this->project->slug
-                    );
-                } catch (\Throwable $e) {
-                    Log::warning('Не удалось отправить сообщение о готовности', [
-                        'project_id' => $this->project->id,
-                        'error' => $e->getMessage()
-                    ]);
-                }
-            }
-
-        } catch (\Throwable $e) {
-            Log::warning("Job: Ошибка генерации (попытка {$this->attempts()}/{$this->tries})", [
+            $aiContent = $aiService->generateLandingContent(
+                ProjectData::fromArray($this->project->raw_data)
+            );
+        } catch (AiGenerationException $e) {
+            Log::warning("Job: ошибка генерации (попытка {$this->attempts()}/{$this->tries})", [
                 'project_id' => $this->project->id,
                 'error' => $e->getMessage(),
+                'retryable' => $e->retryable,
             ]);
 
+            if (! $e->retryable) {
+                // Повторять бессмысленно (нет ключа, нет доступа) — сразу в failed()
+                $this->fail($e);
+
+                return;
+            }
+
             throw $e;
+        }
+
+        $this->project->update([
+            'ai_content' => $aiContent,
+            'status' => ProjectStatus::COMPLETED,
+        ]);
+
+        Log::info('Job: сайт успешно сгенерирован', [
+            'project_id' => $this->project->id,
+            'slug' => $this->project->slug,
+            'theme' => $this->project->theme->value,
+        ]);
+
+        // Отдельная задача с повторами: сбой связи с Telegram не должен терять ссылку на сайт
+        if ($chatId = $this->project->user?->telegram_id) {
+            SendTelegramMessageJob::dispatch(
+                $chatId,
+                SendTelegramMessageJob::SITE_READY,
+                $this->project->slug,
+                $this->siteUrl,
+            );
         }
     }
 
     /**
-     * Этот метод вызывается фреймворком ТОЛЬКО ОДИН РАЗ,
-     * когда все попытки ($tries) исчерпаны и задача окончательно провалена.
+     * Вызывается один раз, когда попытки исчерпаны или задача провалена через fail().
      */
-    public function failed(\Throwable $exception): void
+    public function failed(?Throwable $exception): void
     {
-        Log::error('Job: Все попытки генерации исчерпаны. Задача провалена.', [
+        Log::error('Job: генерация провалена окончательно', [
             'project_id' => $this->project->id,
-            'error' => $exception->getMessage(),
+            'error' => $exception?->getMessage(),
         ]);
 
         $this->project->update([
             'status' => ProjectStatus::FAILED,
-            'generation_error' => $exception->getMessage(),
+            'generation_error' => mb_substr((string) $exception?->getMessage(), 0, 1000),
         ]);
 
-        if ($this->project->user->telegram_id > 100000) {
-            try {
-                app(TelegramService::class)->sendErrorMessage((int) $this->project->user->telegram_id);
-            } catch (\Throwable $notifyError) {
-                Log::warning('Не удалось отправить финальное уведомление об ошибке', [
-                    'error' => $notifyError->getMessage()
-                ]);
-            }
+        if ($chatId = $this->project->user?->telegram_id) {
+            SendTelegramMessageJob::dispatch($chatId, SendTelegramMessageJob::GENERATION_FAILED);
         }
     }
 }

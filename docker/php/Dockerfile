@@ -24,12 +24,13 @@ RUN pecl channel-update pecl.php.net \
     && docker-php-ext-enable redis
 
 # 4. Устанавливаем Composer
-COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 # 5. Рабочая директория
 WORKDIR /var/www/html
 
-# 6. Копируем весь проект
+# 6. Копируем проект (секреты .env и yandex_key.json исключены в .dockerignore
+#    и подключаются при запуске через volume)
 COPY . .
 
 # 7. Устанавливаем зависимости

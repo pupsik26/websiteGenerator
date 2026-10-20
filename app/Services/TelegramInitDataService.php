@@ -4,23 +4,43 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\Log;
 
+/**
+ * Валидирует initData от Telegram WebApp.
+ *
+ * @see https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app
+ */
 class TelegramInitDataService
 {
+    /** Сколько секунд initData считается свежим */
+    public const int MAX_AGE = 3600;
+
+    public function __construct(
+        private readonly string $botToken,
+    ) {}
+
     /**
-     * Валидирует initData от Telegram WebApp.
-     *
-     * @see https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app
+     * @return array|null Данные пользователя (поле user) или null, если подпись неверна или данные устарели
      */
     public function validate(string $initData): ?array
     {
-        $parsed = [];
-        parse_str($initData, $parsed);
+        $botToken = trim($this->botToken);
 
-        if (!isset($parsed['hash'], $parsed['auth_date'])) {
+        if ($botToken === '') {
+            Log::error('TelegramInitData: не задан TELEGRAM_BOT_TOKEN (services.telegram.bot_token)');
+
             return null;
         }
 
-        if (time() - (int) $parsed['auth_date'] > 86400) {
+        $parsed = [];
+        parse_str($initData, $parsed);
+
+        if (! isset($parsed['hash'], $parsed['auth_date']) || ! is_string($parsed['hash'])) {
+            return null;
+        }
+
+        $authDate = (int) $parsed['auth_date'];
+
+        if ($authDate <= 0 || time() - $authDate > self::MAX_AGE) {
             return null;
         }
 
@@ -32,20 +52,15 @@ class TelegramInitDataService
             ->map(fn ($value, $key) => "{$key}={$value}")
             ->implode("\n");
 
-        $botToken = trim(env('TELEGRAM_BOT_TOKEN'));
-
-        if (empty($botToken)) {
-            Log::error('TelegramInitData: TELEGRAM_BOT_TOKEN отсутствует в .env');
-            return null;
-        }
-
         $secretKey = hash_hmac('sha256', $botToken, 'WebAppData', true);
-        $computedHash = bin2hex(hash_hmac('sha256', $dataCheckString, $secretKey, true));
+        $computedHash = hash_hmac('sha256', $dataCheckString, $secretKey);
 
-        if (!hash_equals($computedHash, $receivedHash)) {
+        if (! hash_equals($computedHash, $receivedHash)) {
             return null;
         }
 
-        return isset($parsed['user']) ? json_decode($parsed['user'], true) : null;
+        $user = isset($parsed['user']) ? json_decode((string) $parsed['user'], true) : null;
+
+        return is_array($user) && ! empty($user['id']) ? $user : null;
     }
 }

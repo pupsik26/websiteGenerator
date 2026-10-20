@@ -1,6 +1,25 @@
+# Зависимости ставятся внутри образа
 node_modules/
 vendor/
+
+# VCS и IDE
 .git/
 .idea/
+.vscode/
+
+# Секреты — никогда не попадают в образ, передаются при запуске
+.env
+.env.*
+!.env.example
+yandex_key.json
+auth.json
+storage/*.key
+
+# Локальные данные и мусор
+database/*.sqlite*
+storage/logs/*
+storage/framework/cache/data/*
+storage/framework/sessions/*
+storage/framework/views/*
+.phpunit.result.cache
 *.log
-.env.local

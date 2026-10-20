@@ -11,11 +11,11 @@ class UserService
      */
     public function createOrUpdateFromTelegram(int $telegramId, array $userData): User
     {
-        $firstName = $userData['first_name'] ?? 'Пользователь';
-        $lastName = $userData['last_name'] ?? '';
+        $firstName = trim((string) ($userData['first_name'] ?? '')) ?: 'Пользователь';
+        $lastName = trim((string) ($userData['last_name'] ?? ''));
         $username = $userData['username'] ?? null;
 
-        $fullName = trim($firstName . ' ' . $lastName);
+        $fullName = trim($firstName.' '.$lastName);
 
         return User::updateOrCreate(
             ['telegram_id' => $telegramId],

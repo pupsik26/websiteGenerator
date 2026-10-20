@@ -2,25 +2,23 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\ProjectStatus;
 use App\Models\Project;
-use Illuminate\Contracts\View\Factory;
-use Illuminate\Contracts\View\View;
+use Illuminate\Http\Response;
 
 class SiteController extends Controller
 {
-    /**
-     * @param string $slug
-     * @return Factory|View
-     */
-    public function show(string $slug): Factory|View
+    public function show(string $slug): Response
     {
         $project = Project::where('slug', $slug)->firstOrFail();
 
-        if ($project->status !== ProjectStatus::COMPLETED) {
-            abort(404, 'Сайт еще не готов или произошла ошибка генерации.');
+        if ($project->isCompleted()) {
+            return response()->view('site.show', compact('project'));
         }
 
-        return view('site.show', compact('project'));
+        // Ссылку могли открыть раньше, чем закончилась генерация:
+        // показываем страницу ожидания (или ошибку), а не голый 404
+        return response()
+            ->view('site.pending', compact('project'), $project->isFailed() ? 404 : 200)
+            ->header('X-Robots-Tag', 'noindex');
     }
 }

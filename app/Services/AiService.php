@@ -6,112 +6,96 @@ use App\Ai\Contracts\AiProviderInterface;
 use App\Ai\Exceptions\AiGenerationException;
 use App\Ai\Prompts\LandingPromptBuilder;
 use App\DTO\ProjectData;
-use Illuminate\Support\Facades\Log;
 
+/**
+ * Один запрос к ИИ + разбор и проверка ответа.
+ *
+ * Повторы здесь намеренно не делаются: ими управляет GenerateSiteJob ($tries, $backoff),
+ * иначе повторы умножаются (3 × 3 = 9 платных запросов) и Job не укладывается в свой таймаут.
+ */
 class AiService
 {
-    private const int MAX_ATTEMPTS = 3;
+    private const array HERO_FIELDS = ['headline', 'subheadline', 'cta_button'];
+    private const array ABOUT_FIELDS = ['title', 'text'];
+    private const array SERVICE_FIELDS = ['title', 'description', 'icon'];
 
     public function __construct(
         private readonly AiProviderInterface $aiProvider,
         private readonly LandingPromptBuilder $promptBuilder,
     ) {}
 
+    /**
+     * @throws AiGenerationException
+     */
     public function generateLandingContent(ProjectData $data): array
     {
         $prompt = $this->promptBuilder->buildForLanding($data);
-        $lastException = null;
 
-        for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; $attempt++) {
-            try {
-                Log::info("AI генерация: попытка {$attempt}");
+        $rawResponse = $this->aiProvider->generate($prompt);
+        $content = $this->parseJsonResponse($rawResponse);
 
-                $rawResponse = $this->aiProvider->generate($prompt);
-                $content = $this->parseJsonResponse($rawResponse);
-
-                $this->validateStructure($content);
-
-                Log::info('AI генерация: успешно', [
-                    'attempt' => $attempt,
-                ]);
-
-                return $content;
-            } catch (\Throwable $e) {
-                $lastException = $e;
-
-                $errorMsg = $e instanceof AiGenerationException
-                    ? $e->getMessage()
-                    : 'Системная ошибка: ' . $e->getMessage();
-
-                Log::warning("AI генерация: попытка {$attempt} не удалась", [
-                    'error' => $errorMsg,
-                ]);
-
-                if ($attempt < self::MAX_ATTEMPTS) {
-                    sleep(2 * $attempt);
-                }
-            }
-        }
-
-        throw $lastException ?? new AiGenerationException('Неизвестная ошибка генерации');
+        return $this->validateStructure($content);
     }
 
     private function parseJsonResponse(string $response): array
     {
         $cleaned = preg_replace('/^```(?:json)?\s*/i', '', trim($response));
-        $cleaned = preg_replace('/\s*```\s*$/', '', $cleaned);
-        $cleaned = trim($cleaned);
+        $cleaned = trim(preg_replace('/\s*```\s*$/', '', $cleaned));
 
-        if (preg_match('/\{[\s\S]*\}/', $cleaned, $matches)) {
-            $jsonString = $matches[0];
-        } else {
-            $jsonString = $cleaned;
-        }
+        $jsonString = preg_match('/\{[\s\S]*\}/', $cleaned, $matches) ? $matches[0] : $cleaned;
 
         $data = json_decode($jsonString, true);
 
-        if (json_last_error() !== JSON_ERROR_NONE) {
+        if (json_last_error() !== JSON_ERROR_NONE || ! is_array($data)) {
             throw AiGenerationException::invalidJson($response);
         }
 
         return $data;
     }
 
-    private function validateStructure(array $data): void
+    /**
+     * Проверяет структуру и типы: каждое текстовое поле должно быть непустой строкой,
+     * иначе шаблон сайта упадёт с 500 при выводе массива через {{ }}.
+     * Возвращает только известные поля.
+     */
+    private function validateStructure(array $data): array
     {
-        $requiredFields = ['hero', 'services', 'about'];
+        $hero = $this->requireStrings($data['hero'] ?? null, self::HERO_FIELDS, 'hero');
+        $about = $this->requireStrings($data['about'] ?? null, self::ABOUT_FIELDS, 'about');
 
-        foreach ($requiredFields as $field) {
-            if (!isset($data[$field])) {
-                throw AiGenerationException::invalidJson("Отсутствует обязательное поле: {$field}");
-            }
+        if (! is_array($data['services'] ?? null) || ! array_is_list($data['services']) || $data['services'] === []) {
+            throw AiGenerationException::invalidStructure('поле services должно быть непустым массивом');
         }
 
-        $heroFields = ['headline', 'subheadline', 'cta_button'];
-        foreach ($heroFields as $field) {
-            if (!isset($data['hero'][$field])) {
-                throw AiGenerationException::invalidJson("В hero отсутствует поле: {$field}");
-            }
-        }
-
-        $aboutFields = ['title', 'text'];
-        foreach ($aboutFields as $field) {
-            if (!isset($data['about'][$field])) {
-                throw AiGenerationException::invalidJson("В about отсутствует поле: {$field}");
-            }
-        }
-
-        if (!is_array($data['services']) || count($data['services']) === 0) {
-            throw AiGenerationException::invalidJson("Поле services должно быть непустым массивом");
-        }
-
-        $serviceFields = ['title', 'description', 'icon'];
+        $services = [];
         foreach ($data['services'] as $index => $service) {
-            foreach ($serviceFields as $field) {
-                if (!isset($service[$field])) {
-                    throw AiGenerationException::invalidJson("В услуге #{$index} отсутствует поле: {$field}");
-                }
-            }
+            $services[] = $this->requireStrings($service, self::SERVICE_FIELDS, "services[{$index}]");
         }
+
+        return [
+            'hero' => $hero,
+            'services' => array_slice($services, 0, LandingPromptBuilder::SERVICES_COUNT),
+            'about' => $about,
+        ];
+    }
+
+    private function requireStrings(mixed $block, array $fields, string $path): array
+    {
+        if (! is_array($block)) {
+            throw AiGenerationException::invalidStructure("блок {$path} отсутствует или не является объектом");
+        }
+
+        $result = [];
+        foreach ($fields as $field) {
+            $value = $block[$field] ?? null;
+
+            if (! is_string($value) || trim($value) === '') {
+                throw AiGenerationException::invalidStructure("в {$path} нет строкового поля {$field}");
+            }
+
+            $result[$field] = trim($value);
+        }
+
+        return $result;
     }
 }

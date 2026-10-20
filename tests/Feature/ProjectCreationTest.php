@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\GenerateSiteJob;
 use App\Models\Project;
+use App\Models\User;
 use App\Services\TelegramInitDataService;
 use App\Services\TelegramService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -13,74 +15,131 @@ class ProjectCreationTest extends TestCase
 {
     use RefreshDatabase;
 
-    /**
-     * Тест 1: Успешное создание проекта с валидными данными.
-     */
-    public function test_user_can_create_project_successfully(): void
+    private const REAL_TELEGRAM_ID = 817523376;
+    private const VICTIM_TELEGRAM_ID = 999999999;
+
+    protected function setUp(): void
     {
+        parent::setUp();
+
         Queue::fake();
+        $this->mock(TelegramService::class)->shouldIgnoreMissing();
+    }
 
-        $this->mock(TelegramService::class, function ($mock) {
-            $mock->shouldReceive('sendGeneratingMessage')->once();
-        });
-
-        $this->mock(TelegramInitDataService::class, function ($mock) {
-            $mock->shouldReceive('validate')
-                ->once()
-                ->andReturn([
-                    'id' => 817523376,
-                    'first_name' => 'Вадим',
-                    'username' => 'v_k126',
-                ]);
-        });
-
-        $payload = [
+    private function validPayload(array $overrides = []): array
+    {
+        return array_merge([
             'name_niche' => 'Иван, ремонт квартир',
             'services' => 'Косметический ремонт, Дизайн',
             'phone' => '+79991234567',
             'city' => 'Москва',
             'theme_preference' => 'midnight',
-            'telegram_user_id' => 817523376,
-            'tg_user_data' => [
-                'first_name' => 'Вадим',
-                'username' => 'v_k126',
-            ],
-            'init_data' => 'fake_but_validated_init_data_string',
-        ];
+        ], $overrides);
+    }
 
-        $response = $this->postJson('/api/projects', $payload);
+    private function mockInitDataUser(?array $user): void
+    {
+        $this->mock(TelegramInitDataService::class, function ($mock) use ($user) {
+            $mock->shouldReceive('validate')->andReturn($user);
+        });
+    }
 
-        $response->assertStatus(200)
-            ->assertJsonStructure(['success', 'project_id', 'slug']);
+    public function test_user_can_create_project_successfully(): void
+    {
+        $this->mockInitDataUser([
+            'id' => self::REAL_TELEGRAM_ID,
+            'first_name' => 'Вадим',
+            'last_name' => 'Иванов',
+            'username' => 'v_k126',
+        ]);
+
+        $response = $this->postJson('/api/projects', $this->validPayload(), [
+            'X-Telegram-Init-Data' => 'signed_init_data',
+        ]);
+
+        $response->assertOk()->assertJsonStructure(['success', 'project_id', 'slug']);
 
         $project = Project::first();
-
         $this->assertNotNull($project);
-        $this->assertEquals('Иван, ремонт квартир', $project->raw_data['name_niche']);
-        $this->assertEquals('Москва', $project->raw_data['city']);
-        $this->assertEquals('+79991234567', $project->raw_data['phone']);
+        $this->assertSame('Иван, ремонт квартир', $project->raw_data['name_niche']);
+        $this->assertSame(self::REAL_TELEGRAM_ID, $project->user->telegram_id);
 
         $this->assertDatabaseHas('users', [
-            'telegram_id' => 817523376,
+            'telegram_id' => self::REAL_TELEGRAM_ID,
+            'first_name' => 'Вадим',
+            'last_name' => 'Иванов',
+            'name' => 'Вадим Иванов',
         ]);
+
+        // Ссылка строится от домена, на который пришёл запрос, а не от APP_URL воркера
+        Queue::assertPushed(GenerateSiteJob::class, fn (GenerateSiteJob $job) =>
+            $job->siteUrl === route('site.show', $project->slug)
+        );
+    }
+
+    public function test_init_data_can_be_sent_in_body(): void
+    {
+        $this->mockInitDataUser(['id' => self::REAL_TELEGRAM_ID, 'first_name' => 'Вадим']);
+
+        $this->postJson('/api/projects', $this->validPayload(['init_data' => 'signed_init_data']))
+            ->assertOk();
     }
 
     /**
-     * Тест 2: Защита middleware блокирует запрос без initData.
+     * Регрессия: клиент не может подменить пользователя через тело JSON-запроса.
      */
+    public function test_telegram_user_id_from_body_is_ignored(): void
+    {
+        $this->mockInitDataUser(['id' => self::REAL_TELEGRAM_ID, 'first_name' => 'Вадим']);
+
+        $this->postJson('/api/projects', $this->validPayload([
+            'telegram_user_id' => self::VICTIM_TELEGRAM_ID,
+            'tg_user_data' => ['first_name' => 'Взломщик'],
+        ]), ['X-Telegram-Init-Data' => 'signed_init_data'])->assertOk();
+
+        $this->assertDatabaseMissing('users', ['telegram_id' => self::VICTIM_TELEGRAM_ID]);
+        $this->assertSame(self::REAL_TELEGRAM_ID, Project::first()->user->telegram_id);
+    }
+
+    /**
+     * Регрессия: раньше с Content-Type, отличным от JSON, middleware затирал
+     * проверенный ID данными клиента.
+     */
+    public function test_telegram_user_id_cannot_be_spoofed_with_non_json_content_type(): void
+    {
+        $this->mockInitDataUser(['id' => self::REAL_TELEGRAM_ID, 'first_name' => 'Вадим']);
+
+        $this->call('POST', '/api/projects', [], [], [], [
+            'CONTENT_TYPE' => 'text/plain',
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_TELEGRAM_INIT_DATA' => 'signed_init_data',
+        ], json_encode($this->validPayload([
+            'telegram_user_id' => self::VICTIM_TELEGRAM_ID,
+            'tg_user_data' => ['first_name' => 'Взломщик'],
+        ])));
+
+        $this->assertDatabaseMissing('users', ['telegram_id' => self::VICTIM_TELEGRAM_ID]);
+        $this->assertSame(0, User::where('first_name', 'Взломщик')->count());
+    }
+
+    public function test_project_creation_is_rate_limited_per_telegram_user(): void
+    {
+        $this->mockInitDataUser(['id' => self::REAL_TELEGRAM_ID, 'first_name' => 'Вадим']);
+
+        for ($i = 0; $i < 3; $i++) {
+            $this->postJson('/api/projects', $this->validPayload(), ['X-Telegram-Init-Data' => 'x'])->assertOk();
+        }
+
+        $this->postJson('/api/projects', $this->validPayload(), ['X-Telegram-Init-Data' => 'x'])
+            ->assertStatus(429);
+
+        $this->assertDatabaseCount('projects', 3);
+    }
+
     public function test_project_creation_fails_without_init_data(): void
     {
-        $payload = [
-            'name_niche' => 'Тест',
-            'services' => 'Тест',
-            'phone' => '+79991234567',
-            'city' => 'Москва',
-            'telegram_user_id' => 123456,
-        ];
-
-        $response = $this->postJson('/api/projects', $payload);
-
-        $response->assertStatus(401)
+        $this->postJson('/api/projects', $this->validPayload(['telegram_user_id' => 123456]))
+            ->assertStatus(401)
             ->assertJson([
                 'success' => false,
                 'message' => 'Невалидная или отсутствующая подпись initData',
@@ -89,25 +148,37 @@ class ProjectCreationTest extends TestCase
         $this->assertDatabaseCount('projects', 0);
     }
 
-    /**
-     * Тест 3: Валидация отклоняет запрос с пустыми обязательными полями.
-     */
+    public function test_project_creation_fails_with_invalid_init_data(): void
+    {
+        $this->mockInitDataUser(null);
+
+        $this->postJson('/api/projects', $this->validPayload(), ['X-Telegram-Init-Data' => 'forged'])
+            ->assertStatus(401);
+
+        $this->assertDatabaseCount('projects', 0);
+    }
+
+    public function test_rejects_bad_messenger_and_non_http_portfolio_link(): void
+    {
+        $this->mockInitDataUser(['id' => self::REAL_TELEGRAM_ID]);
+
+        $this->postJson('/api/projects', $this->validPayload([
+            'messenger' => 'javascript:alert(1)',
+            'portfolio_link' => 'ftp://example.com/works',
+        ]), ['X-Telegram-Init-Data' => 'x'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['messenger', 'portfolio_link']);
+    }
+
     public function test_project_creation_fails_validation(): void
     {
-        $this->mock(TelegramInitDataService::class, function ($mock) {
-            $mock->shouldReceive('validate')->andReturn(['id' => 123]);
-        });
+        $this->mockInitDataUser(['id' => self::REAL_TELEGRAM_ID]);
 
-        $payload = [
+        $this->postJson('/api/projects', [
             'name_niche' => '',
             'phone' => 'не_телефон',
-            'telegram_user_id' => 123,
-            'init_data' => 'some_data',
-        ];
-
-        $response = $this->postJson('/api/projects', $payload);
-
-        $response->assertStatus(422)
+        ], ['X-Telegram-Init-Data' => 'signed_init_data'])
+            ->assertStatus(422)
             ->assertJsonValidationErrors(['name_niche', 'phone', 'services', 'city']);
     }
 }

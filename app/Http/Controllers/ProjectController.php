@@ -14,30 +14,27 @@ class ProjectController extends Controller
     public function __construct(
         private readonly ProjectService $projectService,
         private readonly UserService $userService,
-        private readonly TelegramService $telegramService,
     ) {}
 
     public function store(StoreProjectRequest $request): JsonResponse
     {
         $projectData = ProjectData::fromRequest($request->validated());
 
-        $telegramUserId = (int) $request->input('telegram_user_id');
-        $tgUserData = $request->input('tg_user_data', []);
+        // ID и имя пользователя — только из подписанного initData, не из тела запроса
+        $tgUser = $request->telegramUser();
+        $telegramUserId = (int) $tgUser['id'];
 
-        $user = $this->userService->createOrUpdateFromTelegram(
-            $telegramUserId,
-            [
-                'first_name' => $tgUserData['first_name'] ?? 'Пользователь',
-                'last_name' => $tgUserData['last_name'] ?? null,
-                'username' => $tgUserData['username'] ?? null,
-            ]
-        );
+        $user = $this->userService->createOrUpdateFromTelegram($telegramUserId, [
+            'first_name' => $tgUser['first_name'] ?? null,
+            'last_name' => $tgUser['last_name'] ?? null,
+            'username' => $tgUser['username'] ?? null,
+        ]);
 
         $project = $this->projectService->createProject($projectData, $user);
 
-        if ($telegramUserId > 100000) {
-            $this->telegramService->sendGeneratingMessage($telegramUserId);
-        }
+        // Запрос к Telegram API — после отправки ответа, чтобы Mini App не ждала его
+        dispatch(fn () => app(TelegramService::class)->sendGeneratingMessage($telegramUserId))
+            ->afterResponse();
 
         return response()->json([
             'success' => true,

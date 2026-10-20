@@ -35,6 +35,21 @@ return [
         ],
     ],
 
+    // Провайдер ИИ для генерации текстов: yandex | qwen
+    'ai' => [
+        'provider' => env('AI_PROVIDER', 'yandex'),
+    ],
+
+    'telegram' => [
+        'bot_token' => env('TELEGRAM_BOT_TOKEN'),
+        'webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET'),
+    ],
+
+    // Только для локальной разработки: API агента ngrok (команда ngrok:sync)
+    'ngrok' => [
+        'api_url' => env('NGROK_API_URL', 'http://host.docker.internal:4040'),
+    ],
+
     'qwen' => [
         'api_key' => env('QWEN_API_KEY'),
         'model' => env('QWEN_MODEL', 'qwen-plus'),

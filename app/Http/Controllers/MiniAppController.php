@@ -2,13 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
+use App\Enums\ProjectTheme;
+use Illuminate\Contracts\View\View;
 
 class MiniAppController extends Controller
 {
-    public function index()
+    public function index(): View
     {
-        // Отдаем представление с формой
-        return view('miniapp.index');
+        return view('miniapp.index', [
+            'themes' => ProjectTheme::cases(),
+        ]);
     }
 }

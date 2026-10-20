@@ -6,6 +6,8 @@ use App\Services\TelegramService;
 use App\Services\UserService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class TelegramWebhookController extends Controller
 {
@@ -15,39 +17,41 @@ class TelegramWebhookController extends Controller
     ) {}
 
     /**
-     * Обработать webhook от Telegram
+     * Обработать webhook от Telegram.
+     * Всегда отвечаем 200, иначе Telegram будет повторять доставку того же обновления.
      */
     public function handle(Request $request): JsonResponse
     {
         try {
-            $payload = $request->all();
+            $message = $request->input('message', []);
+            $chatId = data_get($message, 'chat.id');
+            $from = data_get($message, 'from', []);
+            $text = (string) data_get($message, 'text', '');
 
-            $chatId = data_get($payload, 'message.chat.id');
-            $text = data_get($payload, 'message.text');
-            $from = data_get($payload, 'message.from', []);
-
-            if ($chatId && $text === '/start') {
-                $this->userService->createOrUpdateFromTelegram(
-                    (int) $chatId,
-                    [
-                        'first_name' => data_get($from, 'first_name', 'Пользователь'),
-                        'last_name' => data_get($from, 'last_name'),
-                        'username' => data_get($from, 'username'),
-                    ]
-                );
+            // /start, /start <payload>, /start@BotName
+            if ($chatId && ! empty($from['id']) && $this->isStartCommand($text)) {
+                // Пользователь — это отправитель (from.id); в группах chat.id — это ID группы
+                $this->userService->createOrUpdateFromTelegram((int) $from['id'], [
+                    'first_name' => $from['first_name'] ?? null,
+                    'last_name' => $from['last_name'] ?? null,
+                    'username' => $from['username'] ?? null,
+                ]);
 
                 $this->telegramService->sendWelcomeMessage((int) $chatId);
             }
-
-            return response()->json(['ok' => true]);
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::error('Telegram Webhook Error', [
+        } catch (Throwable $e) {
+            Log::error('Telegram Webhook Error', [
                 'message' => $e->getMessage(),
                 'file' => $e->getFile(),
                 'line' => $e->getLine(),
             ]);
-
-            return response()->json(['ok' => true]);
         }
+
+        return response()->json(['ok' => true]);
+    }
+
+    private function isStartCommand(string $text): bool
+    {
+        return preg_match('/^\/start(@\w+)?(\s|$)/u', $text) === 1;
     }
 }
