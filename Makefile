@@ -23,6 +23,7 @@ help:
 	@echo "  make install         - Install composer dependencies"
 	@echo "  make tinker          - Open Laravel Tinker (REPL)"
 	@echo "  make test            - Run PHPUnit tests"
+	@echo "  make analyse         - Run Larastan (PHPStan) static analysis"
 	@echo ""
 
 cache-clear:
@@ -62,3 +63,6 @@ tinker:
 
 test:
 	$(DOCKER_EXEC) php artisan test
+
+analyse:
+	$(DOCKER_EXEC) composer analyse
