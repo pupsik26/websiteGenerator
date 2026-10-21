@@ -1,0 +1,136 @@
+name: Deploy
+
+# Деплой после зелёного CI на master и вручную (кнопка Run workflow)
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/pupsik26/websitegenerator
+
+jobs:
+  build:
+    name: Сборка образов
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      sha: ${{ steps.vars.outputs.sha }}
+
+    steps:
+      - name: Определить коммит
+        id: vars
+        run: echo "sha=${{ github.event.workflow_run.head_sha || github.sha }}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.vars.outputs.sha }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Образ приложения (php и queue)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/php/Dockerfile
+          target: prod
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.vars.outputs.sha }}
+            ${{ env.IMAGE }}:latest
+          cache-from: type=gha,scope=php
+          cache-to: type=gha,scope=php,mode=max
+
+      - name: Образ nginx со статикой
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/php/Dockerfile
+          target: nginx
+          push: true
+          tags: |
+            ${{ env.IMAGE }}-nginx:${{ steps.vars.outputs.sha }}
+            ${{ env.IMAGE }}-nginx:latest
+          cache-from: type=gha,scope=nginx
+          cache-to: type=gha,scope=nginx,mode=max
+
+  deploy:
+    name: Выкладка на сервер
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      SHA: ${{ needs.build.outputs.sha }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build.outputs.sha }}
+
+      - name: Настроить SSH
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "${{ secrets.SSH_KEY }}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -H "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts
+          {
+            echo "Host server"
+            echo "  HostName ${{ secrets.SSH_HOST }}"
+            echo "  User ${{ secrets.SSH_USER }}"
+            echo "  IdentityFile ~/.ssh/id_deploy"
+          } > ~/.ssh/config
+
+      - name: Загрузить compose и скрипты
+        run: scp docker-compose.prod.yml deploy/backup-db.sh deploy/restore-test.sh server:/opt/websitegenerator/
+
+      - name: Выкатить версию
+        run: |
+          # Токен передаём через stdin, на сервере он не сохраняется в файлах окружения
+          printf '%s' "${{ secrets.GITHUB_TOKEN }}" | ssh server "docker login ghcr.io -u ${{ github.actor }} --password-stdin"
+          ssh server bash -s -- "$SHA" <<'REMOTE'
+          set -euo pipefail
+          cd /opt/websitegenerator
+          chmod +x backup-db.sh restore-test.sh
+          export IMAGE_TAG="$1"
+          DC="docker compose -f docker-compose.prod.yml"
+
+          $DC pull
+          # На первом деплое база и Redis ещё не запущены, а бэкапу нужен работающий mysql
+          $DC up -d --wait mysql redis
+          # Дамп не снялся — деплой останавливается до миграций
+          ./backup-db.sh
+          $DC run --rm php php artisan migrate --force
+          $DC up -d --remove-orphans
+          $DC exec -T php php artisan optimize
+          $DC exec -T queue php artisan queue:restart
+          docker image prune -f >/dev/null
+          REMOTE
+
+      - name: Проверить /up
+        run: |
+          ssh server bash -se <<'REMOTE'
+          set -euo pipefail
+          cd /opt/websitegenerator
+          DOMAIN="$(grep -E '^DOMAIN=' .env | tail -n 1 | cut -d= -f2- | tr -d '"')"
+          code="$(curl -s -o /dev/null -w '%{http_code}' --retry 10 --retry-delay 3 --retry-all-errors "https://${DOMAIN}/up" || true)"
+          echo "GET https://${DOMAIN}/up -> ${code}"
+          [ "${code}" = "200" ]
+          REMOTE

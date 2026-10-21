@@ -31,8 +31,8 @@ DB_NAME="${DB_NAME:-laravel}"
     "MYSQL_PWD=\"\$MYSQL_ROOT_PASSWORD\" mysqldump -uroot --single-transaction --routines --no-tablespaces \"$DB_NAME\"" \
     | gzip > "$FILE.tmp"
 
-# Пустой или обрезанный дамп — ошибка, а не бэкап
-if [ "$(gzip -dc "$FILE.tmp" | grep -c 'CREATE TABLE')" -lt 1 ] || ! gzip -dc "$FILE.tmp" | tail -n 5 | grep -q 'Dump completed'; then
+# mysqldump пишет 'Dump completed' в конце только при успехе: обрезанный дамп — ошибка, а не бэкап
+if ! gzip -dc "$FILE.tmp" | tail -n 5 | grep -q 'Dump completed'; then
     rm -f "$FILE.tmp"
     echo "Дамп не снялся или неполный" >&2
     exit 1
