@@ -43,6 +43,8 @@ return [
     'telegram' => [
         'bot_token' => env('TELEGRAM_BOT_TOKEN'),
         'webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET'),
+        // Публичный адрес, на который Telegram шлёт вебхуки (шлюз). Пусто — используется APP_URL.
+        'webhook_base_url' => env('TELEGRAM_WEBHOOK_BASE_URL'),
     ],
 
     // Только для локальной разработки: API агента ngrok (команда ngrok:sync)
