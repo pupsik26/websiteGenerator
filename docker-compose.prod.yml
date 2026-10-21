@@ -2,7 +2,7 @@
 # Кода на хосте нет: php, queue и nginx работают из образов GHCR.
 #
 # Нужные переменные в .env (см. .env.example):
-#   DOMAIN, DB_PASSWORD, MYSQL_ROOT_PASSWORD, REDIS_PASSWORD
+#   DOMAIN, TG_GATEWAY_IP (IP зарубежного шлюза), DB_PASSWORD, MYSQL_ROOT_PASSWORD, REDIS_PASSWORD
 # IMAGE_TAG выбирает версию образа (по умолчанию latest). Откат:
 #   IMAGE_TAG=<прошлый sha> docker compose -f docker-compose.prod.yml up -d
 
@@ -60,7 +60,26 @@ services:
     caddy:
         image: caddy:2-alpine
         restart: unless-stopped
-        command: caddy reverse-proxy --from ${DOMAIN} --to nginx:80
+        # Вебхук Telegram принимается только с IP зарубежного шлюза (TG_GATEWAY_IP);
+        # подлинность запроса дополнительно проверяет VerifyTelegramWebhook по секрету.
+        environment:
+            DOMAIN: ${DOMAIN:?укажите DOMAIN}
+            TG_GATEWAY_IP: ${TG_GATEWAY_IP:?укажите TG_GATEWAY_IP}
+        entrypoint:
+            - sh
+            - -c
+            - |
+              cat > /etc/caddy/Caddyfile <<'CADDY'
+              {$$DOMAIN} {
+                  @foreign_webhook {
+                      path /api/webhook/telegram
+                      not remote_ip {$$TG_GATEWAY_IP}
+                  }
+                  respond @foreign_webhook 403
+                  reverse_proxy nginx:80
+              }
+              CADDY
+              exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
         ports:
             - "80:80"
             - "443:443"
