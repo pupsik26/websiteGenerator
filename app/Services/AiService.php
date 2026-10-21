@@ -16,7 +16,9 @@ use App\DTO\ProjectData;
 class AiService
 {
     private const array HERO_FIELDS = ['headline', 'subheadline', 'cta_button'];
+
     private const array ABOUT_FIELDS = ['title', 'text'];
+
     private const array SERVICE_FIELDS = ['title', 'description', 'icon'];
 
     public function __construct(

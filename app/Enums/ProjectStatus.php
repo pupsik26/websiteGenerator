@@ -14,7 +14,7 @@ enum ProjectStatus: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::PENDING => 'Ожидает генерации',
             self::GENERATING => 'Генерируется',
             self::COMPLETED => 'Завершён',
@@ -27,7 +27,7 @@ enum ProjectStatus: string
      */
     public function color(): string
     {
-        return match($this) {
+        return match ($this) {
             self::PENDING => 'gray',
             self::GENERATING => 'blue',
             self::COMPLETED => 'green',
@@ -40,7 +40,7 @@ enum ProjectStatus: string
      */
     public function isEditable(): bool
     {
-        return match($this) {
+        return match ($this) {
             self::PENDING, self::FAILED => true,
             self::GENERATING, self::COMPLETED => false,
         };
@@ -51,7 +51,7 @@ enum ProjectStatus: string
      */
     public function isFinal(): bool
     {
-        return match($this) {
+        return match ($this) {
             self::COMPLETED, self::FAILED => true,
             self::PENDING, self::GENERATING => false,
         };

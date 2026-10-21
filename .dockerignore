@@ -23,3 +23,11 @@ storage/framework/sessions/*
 storage/framework/views/*
 .phpunit.result.cache
 *.log
+
+# Не нужны в образе
+specs/
+.claude/
+.github/
+.ai/
+AGENTS.md
+CLAUDE.md

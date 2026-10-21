@@ -21,6 +21,7 @@ class SendTelegramMessageJob implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable;
 
     public const string SITE_READY = 'site_ready';
+
     public const string GENERATION_FAILED = 'generation_failed';
 
     public int $tries = 5;

@@ -13,7 +13,6 @@ use Illuminate\Support\Str;
 
 readonly class ProjectService
 {
-
     /**
      * Создает запись проекта и запускает фоновую генерацию.
      */
@@ -54,7 +53,7 @@ readonly class ProjectService
     {
         $baseSlug = Str::slug($nameNiche);
 
-        return $baseSlug . '-' . Str::ulid()->toBase32();
+        return $baseSlug.'-'.Str::ulid()->toBase32();
     }
 
     /**

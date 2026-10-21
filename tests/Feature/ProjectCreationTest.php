@@ -16,6 +16,7 @@ class ProjectCreationTest extends TestCase
     use RefreshDatabase;
 
     private const REAL_TELEGRAM_ID = 817523376;
+
     private const VICTIM_TELEGRAM_ID = 999999999;
 
     protected function setUp(): void
@@ -72,8 +73,7 @@ class ProjectCreationTest extends TestCase
         ]);
 
         // Ссылка строится от домена, на который пришёл запрос, а не от APP_URL воркера
-        Queue::assertPushed(GenerateSiteJob::class, fn (GenerateSiteJob $job) =>
-            $job->siteUrl === route('site.show', $project->slug)
+        Queue::assertPushed(GenerateSiteJob::class, fn (GenerateSiteJob $job) => $job->siteUrl === route('site.show', $project->slug)
         );
     }
 

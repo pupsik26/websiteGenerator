@@ -96,8 +96,11 @@ return [
     |
     | Default: https://api.telegram.org/bot
     |
+    | Прод в РФ: TELEGRAM_BASE_BOT_URL=https://tg-gw.<домен>/bot (обязательно с /bot на конце).
+    | Api создаёт BotsManager SDK из этого конфига, а не AppServiceProvider.
+    |
     */
-    'base_bot_url' => null,
+    'base_bot_url' => env('TELEGRAM_BASE_BOT_URL') ?: null,
 
     /*
     |--------------------------------------------------------------------------

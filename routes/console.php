@@ -11,11 +11,13 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Artisan::command('telegram:set-webhook', function (Api $telegram) {
-    $url = rtrim((string) config('app.url'), '/').'/api/webhook/telegram';
+    // Вебхук указывает на шлюз (TELEGRAM_WEBHOOK_BASE_URL), а если он не задан — на APP_URL
+    $baseUrl = (string) (config('services.telegram.webhook_base_url') ?: config('app.url'));
+    $url = rtrim($baseUrl, '/').'/api/webhook/telegram';
     $secret = (string) config('services.telegram.webhook_secret');
 
     if (! str_starts_with($url, 'https://')) {
-        $this->error("Telegram принимает только HTTPS. Проверьте APP_URL: {$url}");
+        $this->error("Telegram принимает только HTTPS. Проверьте TELEGRAM_WEBHOOK_BASE_URL или APP_URL: {$url}");
 
         return 1;
     }

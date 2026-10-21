@@ -4,6 +4,7 @@ services:
         build:
             context: .
             dockerfile: docker/php/Dockerfile
+            target: dev
         container_name: website_php
         volumes:
             - .:/var/www/html
@@ -25,6 +26,7 @@ services:
         build:
             context: .
             dockerfile: docker/php/Dockerfile
+            target: dev
         container_name: website_queue
         command: php artisan queue:work --tries=3 --sleep=3 --max-time=3600
         restart: unless-stopped

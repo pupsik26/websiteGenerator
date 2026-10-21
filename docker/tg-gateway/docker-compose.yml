@@ -1,0 +1,40 @@
+# Telegram-шлюз на зарубежном VPS. Запуск:
+#   cp .env.example .env   # заполнить, затем
+#   docker compose up -d
+# Нужен DNS: A-запись GATEWAY_DOMAIN → IP этого VPS (Caddy выпустит сертификат сам).
+
+services:
+    gateway:
+        image: nginx:alpine
+        restart: unless-stopped
+        environment:
+            RU_SERVER_IP: ${RU_SERVER_IP:?укажите IP российского сервера}
+            APP_DOMAIN: ${APP_DOMAIN:?укажите домен основного приложения}
+            # подставляем только наши переменные, $remote_addr и прочее остаётся как есть
+            NGINX_ENVSUBST_FILTER: ^(RU_SERVER_IP|APP_DOMAIN)$$
+        volumes:
+            - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+        logging: &logging
+            driver: json-file
+            options:
+                max-size: "10m"
+                max-file: "5"
+
+    caddy:
+        image: caddy:2-alpine
+        restart: unless-stopped
+        command: caddy reverse-proxy --from ${GATEWAY_DOMAIN:?укажите домен шлюза} --to gateway:80
+        ports:
+            - "80:80"
+            - "443:443"
+            - "443:443/udp"
+        volumes:
+            - caddy_data:/data
+            - caddy_config:/config
+        depends_on:
+            - gateway
+        logging: *logging
+
+volumes:
+    caddy_data:
+    caddy_config:
