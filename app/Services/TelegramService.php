@@ -88,6 +88,28 @@ class TelegramService
     }
 
     /**
+     * Алерт владельцу в личный чат (TELEGRAM_ADMIN_CHAT_ID). Без заданного чата ничего не делает.
+     * Ошибки только логируются: алерт не должен ронять обработчик упавшей задачи.
+     */
+    public function sendAdminAlert(string $text): void
+    {
+        $chatId = (string) config('services.telegram.admin_chat_id');
+
+        if ($chatId === '') {
+            return;
+        }
+
+        try {
+            $this->send([
+                'chat_id' => $chatId,
+                'text' => mb_substr($text, 0, 4000),
+            ]);
+        } catch (TelegramDeliveryException $e) {
+            Log::warning('Не удалось отправить алерт владельцу', ['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
      * @throws TelegramDeliveryException
      */
     private function send(array $params): void

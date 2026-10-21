@@ -43,6 +43,8 @@ return [
     'telegram' => [
         'bot_token' => env('TELEGRAM_BOT_TOKEN'),
         'webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET'),
+        // Личный чат владельца для алертов об упавших задачах. Пусто — алерты отключены.
+        'admin_chat_id' => env('TELEGRAM_ADMIN_CHAT_ID'),
         // Публичный адрес, на который Telegram шлёт вебхуки (шлюз). Пусто — используется APP_URL.
         'webhook_base_url' => env('TELEGRAM_WEBHOOK_BASE_URL'),
     ],

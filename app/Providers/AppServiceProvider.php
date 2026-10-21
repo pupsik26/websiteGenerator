@@ -7,8 +7,11 @@ use App\Ai\Providers\QwenProvider;
 use App\Ai\Providers\YandexGptProvider;
 use App\Http\Middleware\ValidateTelegramInitData;
 use App\Services\TelegramInitDataService;
+use App\Services\TelegramService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -47,6 +50,18 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Окончательно упавшая задача (после всех повторов) — алерт владельцу в Telegram
+        Queue::failing(function (JobFailed $event): void {
+            app(TelegramService::class)->sendAdminAlert(sprintf(
+                '⚠️ Упала задача %s
+Очередь: %s
+%s',
+                $event->job->resolveName(),
+                $event->job->getQueue(),
+                TelegramService::maskToken($event->exception->getMessage()),
+            ));
+        });
+
         // Каждый проект — платный запрос к YandexGPT, поэтому лимит по пользователю Telegram:
         // 3 в минуту и 20 в сутки. Middleware telegram.initdata стоит раньше throttle.
         RateLimiter::for('create-project', function (Request $request) {
