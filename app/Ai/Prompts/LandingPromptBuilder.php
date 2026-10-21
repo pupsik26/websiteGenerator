@@ -20,7 +20,7 @@ class LandingPromptBuilder
         $services = $this->parseServices($data->services);
         $servicesList = implode("\n", array_map(fn (string $s) => "  - {$s}", $services));
         $servicesCount = min(count($services), self::SERVICES_COUNT) ?: 1;
-        $portfolioHint = $data->portfolioLink ? "\n- Портфолио/примеры работ: {$data->portfolioLink}" : "";
+        $portfolioHint = $data->portfolioLink ? "\n- Портфолио/примеры работ: {$data->portfolioLink}" : '';
 
         return <<<PROMPT
 Сгенерируй контент для лендинга мастера/предпринимателя. Верни СТРОГО валидный JSON следующей структуры:

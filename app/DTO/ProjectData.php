@@ -5,11 +5,11 @@ namespace App\DTO;
 readonly class ProjectData
 {
     public function __construct(
-        public string  $nameNiche,
-        public string  $services,
-        public string  $phone,
+        public string $nameNiche,
+        public string $services,
+        public string $phone,
         public ?string $messenger,
-        public string  $city,
+        public string $city,
         public ?string $portfolioLink,
         public ?string $themePreference,
     ) {}

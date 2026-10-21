@@ -8,8 +8,8 @@ use Throwable;
 class AiGenerationException extends Exception
 {
     /**
-     * @param bool $retryable Имеет ли смысл повторять запрос (сбой сети, 5xx, невалидный ответ ИИ).
-     *                        Ошибки конфигурации (нет ключа, 401/403) повторять бессмысленно.
+     * @param  bool  $retryable  Имеет ли смысл повторять запрос (сбой сети, 5xx, невалидный ответ ИИ).
+     *                           Ошибки конфигурации (нет ключа, 401/403) повторять бессмысленно.
      */
     public function __construct(
         string $message = '',

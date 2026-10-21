@@ -18,9 +18,6 @@ class BusinessCard extends Model
 
     // Связь: визитка принадлежит проекту
 
-    /**
-     * @return BelongsTo
-     */
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class);

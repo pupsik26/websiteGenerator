@@ -39,8 +39,8 @@ class GenerateSiteJob implements ShouldQueue
     public bool $failOnTimeout = true;
 
     /**
-     * @param string|null $siteUrl Публичная ссылка на сайт, вычисленная при создании проекта.
-     *                             null — построить из APP_URL.
+     * @param  string|null  $siteUrl  Публичная ссылка на сайт, вычисленная при создании проекта.
+     *                                null — построить из APP_URL.
      */
     public function __construct(
         public Project $project,

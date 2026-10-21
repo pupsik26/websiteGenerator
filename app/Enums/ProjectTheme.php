@@ -16,7 +16,7 @@ enum ProjectTheme: string
      */
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::MIDNIGHT => 'Полночь',
             self::SUNSET => 'Закат',
             self::FOREST => 'Лес',
@@ -31,7 +31,7 @@ enum ProjectTheme: string
      */
     public function colors(): array
     {
-        return match($this) {
+        return match ($this) {
             self::MIDNIGHT => ['bg' => '#0f172a', 'text' => '#f8fafc', 'accent' => '#3b82f6'],
             self::SUNSET => ['bg' => '#fff7ed', 'text' => '#1c1917', 'accent' => '#f97316'],
             self::FOREST => ['bg' => '#f0fdf4', 'text' => '#14532d', 'accent' => '#22c55e'],
@@ -46,7 +46,7 @@ enum ProjectTheme: string
      */
     public function suitableFor(): array
     {
-        return match($this) {
+        return match ($this) {
             self::MIDNIGHT => ['ремонт', 'авто', 'IT', 'техника'],
             self::SUNSET => ['еда', 'праздники', 'дети', 'туризм'],
             self::FOREST => ['здоровье', 'спорт', 'эко', 'фитнес'],
@@ -67,6 +67,7 @@ enum ProjectTheme: string
     public function uiData(): array
     {
         $colors = $this->colors();
+
         return [
             'label' => $this->label(),
             'gradient' => "linear-gradient(135deg, {$colors['bg']} 40%, {$colors['accent']} 100%)",

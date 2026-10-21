@@ -13,7 +13,9 @@ use Illuminate\Support\Facades\Log;
 class YandexGptProvider implements AiProviderInterface
 {
     private const string IAM_URL = 'https://iam.api.cloud.yandex.net/iam/v1/tokens';
+
     private const string GPT_URL = 'https://llm.api.cloud.yandex.net/foundationModels/v1/completion';
+
     private const string IAM_CACHE_KEY = 'yandex:iam_token';
 
     /** IAM-токен живёт 12 часов, кешируем на 50 минут с запасом */
