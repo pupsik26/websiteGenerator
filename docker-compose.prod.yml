@@ -1,0 +1,123 @@
+# Прод-стек. Лежит на сервере в /opt/websitegenerator рядом с .env и yandex_key.json.
+# Кода на хосте нет: php, queue и nginx работают из образов GHCR.
+#
+# Нужные переменные в .env (см. .env.example):
+#   DOMAIN, DB_PASSWORD, MYSQL_ROOT_PASSWORD, REDIS_PASSWORD
+# IMAGE_TAG выбирает версию образа (по умолчанию latest). Откат:
+#   IMAGE_TAG=<прошлый sha> docker compose -f docker-compose.prod.yml up -d
+
+x-logging: &logging
+    driver: json-file
+    options:
+        max-size: "10m"
+        max-file: "5"
+
+x-app: &app
+    image: ghcr.io/pupsik26/websitegenerator:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+        DB_HOST: mysql
+        REDIS_HOST: redis
+    volumes:
+        - ./yandex_key.json:/var/www/html/yandex_key.json:ro
+    networks:
+        - website_network
+    logging: *logging
+
+services:
+    php:
+        <<: *app
+        depends_on:
+            mysql:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+
+    # Воркер очереди. GenerateSiteJob работает до 120 с, поэтому при остановке
+    # даём воркеру время дожить текущую задачу.
+    queue:
+        <<: *app
+        command: php artisan queue:work --tries=3 --sleep=3 --max-time=3600
+        stop_grace_period: 150s
+        depends_on:
+            mysql:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+
+    # Статика из public/ внутри образа; PHP отдаёт контейнеру php
+    nginx:
+        image: ghcr.io/pupsik26/websitegenerator-nginx:${IMAGE_TAG:-latest}
+        restart: unless-stopped
+        networks:
+            - website_network
+        depends_on:
+            - php
+        logging: *logging
+
+    # HTTPS: Caddy сам выпускает и продлевает сертификат Let's Encrypt
+    caddy:
+        image: caddy:2-alpine
+        restart: unless-stopped
+        command: caddy reverse-proxy --from ${DOMAIN} --to nginx:80
+        ports:
+            - "80:80"
+            - "443:443"
+            - "443:443/udp"
+        volumes:
+            - caddy_data:/data
+            - caddy_config:/config
+        networks:
+            - website_network
+        depends_on:
+            - nginx
+        logging: *logging
+
+    # Порты наружу не проброшены: база доступна только внутри сети compose
+    mysql:
+        image: mysql:8.0
+        restart: unless-stopped
+        environment:
+            MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+            MYSQL_DATABASE: ${DB_DATABASE:-laravel}
+            MYSQL_USER: ${DB_USERNAME:-laravel}
+            MYSQL_PASSWORD: ${DB_PASSWORD}
+        volumes:
+            - mysql_data:/var/lib/mysql
+        healthcheck:
+            test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+            interval: 10s
+            timeout: 5s
+            retries: 10
+        networks:
+            - website_network
+        logging: *logging
+
+    # Очередь живёт в Redis: пароль + AOF + volume, чтобы рестарт не терял задачи
+    redis:
+        image: redis:7-alpine
+        restart: unless-stopped
+        command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}
+        environment:
+            REDISCLI_AUTH: ${REDIS_PASSWORD}
+        volumes:
+            - redis_data:/data
+        healthcheck:
+            test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+            interval: 10s
+            timeout: 5s
+            retries: 10
+        networks:
+            - website_network
+        logging: *logging
+
+networks:
+    website_network:
+        driver: bridge
+
+volumes:
+    mysql_data:
+    redis_data:
+    caddy_data:
+    caddy_config:
