@@ -12,6 +12,12 @@
     <link rel="stylesheet" href="{{ asset('css/miniapp.css') }}">
 </head>
 <body>
+<nav class="tabs" id="tabs" hidden role="tablist">
+    <button type="button" class="tab is-active" role="tab" data-tab="create" aria-selected="true">Создать сайт</button>
+    <button type="button" class="tab" role="tab" data-tab="profile" aria-selected="false">Мой профиль</button>
+</nav>
+
+<div id="createView">
 <div class="header">
     <h2>🚀 Создаем ваш сайт</h2>
     <p>Заполните данные, и нейросеть напишет продающие тексты</p>
@@ -110,6 +116,13 @@
         </div>
     </section>
 </form>
+</div>
+
+{{-- Вкладка «Мой профиль»: наполняется miniapp.js из /api/profile --}}
+<section id="profileView" hidden>
+    <div class="profile-summary" id="profileSummary"></div>
+    <div class="site-list" id="siteList"></div>
+</section>
 
 {{-- Экран загрузки --}}
 <div class="loader-overlay" id="loader">

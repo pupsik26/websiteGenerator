@@ -70,6 +70,17 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        // Повтор и улучшение тоже запускают платную генерацию (дополнительно ограничены лимитом сайта)
+        RateLimiter::for('project-action', function (Request $request) {
+            $telegramUserId = $request->attributes->get(ValidateTelegramInitData::ATTRIBUTE)['id'] ?? null;
+            $key = $telegramUserId ? 'tg:'.$telegramUserId : 'ip:'.$request->ip();
+
+            return [
+                Limit::perMinute(5)->by($key),
+                Limit::perDay(30)->by($key),
+            ];
+        });
+
         $appUrl = (string) config('app.url', '');
 
         if (str_starts_with($appUrl, 'https://') || str_contains($appUrl, 'ngrok')) {
