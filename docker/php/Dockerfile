@@ -9,6 +9,8 @@ RUN apt-get update && apt-get install -y \
     git \
     curl \
     libpng-dev \
+    libjpeg-dev \
+    libwebp-dev \
     libonig-dev \
     libxml2-dev \
     zip \
@@ -20,7 +22,8 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 # gd с JPEG и WebP: PhotoService пережимает загруженные фото в JPEG и читает WebP
-RUN docker-php-ext-configure gd --with-jpeg --with-webp \n    && docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd
+RUN docker-php-ext-configure gd --with-jpeg --with-webp \
+    && docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd
 
 # Лимиты загрузки фото (до 7 файлов по 8 МБ)
 COPY docker/php/uploads.ini /usr/local/etc/php/conf.d/uploads.ini
