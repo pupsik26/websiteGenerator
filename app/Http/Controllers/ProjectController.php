@@ -30,7 +30,10 @@ class ProjectController extends Controller
             'username' => $tgUser['username'] ?? null,
         ]);
 
-        $project = $this->projectService->createProject($projectData, $user);
+        $project = $this->projectService->createProject($projectData, $user, [
+            'master' => $request->file('master_photo'),
+            'works' => array_values($request->file('work_photos', [])),
+        ]);
 
         // Запрос к Telegram API — после отправки ответа, чтобы Mini App не ждала его
         dispatch(fn () => app(TelegramService::class)->sendGeneratingMessage($telegramUserId))

@@ -7,24 +7,6 @@ parameters:
 			path: app/Jobs/GenerateSiteJob.php
 
 		-
-			message: '#^Parameter \#1 \$data of static method App\\DTO\\ProjectData\:\:fromArray\(\) expects array, string given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Jobs/GenerateSiteJob.php
-
-		-
-			message: '#^Offset ''messenger'' on string on left side of \?\? does not exist\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: app/Models/Project.php
-
-		-
-			message: '#^Offset ''phone'' on string on left side of \?\? does not exist\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: app/Models/Project.php
-
-		-
 			message: '#^Strict comparison using \=\=\= between string and App\\Enums\\ProjectStatus\:\:COMPLETED will always evaluate to false\.$#'
 			identifier: identical.alwaysFalse
 			count: 1

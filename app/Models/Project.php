@@ -4,16 +4,34 @@ namespace App\Models;
 
 use App\Enums\ProjectStatus;
 use App\Enums\ProjectTheme;
+use App\Enums\SiteBlock;
+use App\Enums\SiteTier;
+use App\Services\TierService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Storage;
 
+/**
+ * @property array<string, mixed> $raw_data Данные формы
+ * @property array<string, mixed>|null $ai_content Контент от ИИ
+ * @property list<string> $layout
+ * @property SiteTier $tier
+ * @property int $regenerations_count
+ * @property array{master?: string|null, works?: list<string>}|null $photos
+ */
 class Project extends Model
 {
     use HasFactory;
+
+    /** Значения по умолчанию совпадают с колонками БД */
+    protected $attributes = [
+        'tier' => 'basic',
+        'regenerations_count' => 0,
+    ];
 
     protected $fillable = [
         'user_id',
@@ -24,7 +42,9 @@ class Project extends Model
         'layout',
         'status',
         'generation_error',
-        'is_premium',
+        'tier',
+        'regenerations_count',
+        'photos',
     ];
 
     protected function casts(): array
@@ -33,7 +53,8 @@ class Project extends Model
             'raw_data' => 'array',
             'ai_content' => 'array',
             'layout' => 'array',
-            'is_premium' => 'boolean',
+            'tier' => SiteTier::class,
+            'photos' => 'array',
             'status' => ProjectStatus::class,
             'theme' => ProjectTheme::class,
         ];
@@ -63,27 +84,198 @@ class Project extends Model
         );
     }
 
+    /** Видимый уровень, вычисленный для этого экземпляра модели (за один запрос он не меняется) */
+    private ?SiteTier $visibleTierMemo = null;
+
+    /** Порядок блоков по умолчанию */
     public const array SECTIONS = ['hero', 'services', 'about', 'contacts'];
 
     /**
-     * Блоки сайта в порядке из layout. Варианты вида "hero-b" сводятся к "hero",
-     * неизвестные блоки отбрасываются, контакты выводятся всегда.
+     * Уровень, на котором сайт видит посетитель: min(уровень проекта, уровень владельца).
+     * Не хранится: при окончании и продлении подписки сайт переключается сам.
+     */
+    public function visibleTier(): SiteTier
+    {
+        return $this->visibleTierMemo ??= app(TierService::class)->visibleTier($this);
+    }
+
+    /**
+     * Нужна ли плашка «Сайт сделан в …» (только на простом видимом уровне)
+     */
+    public function showsWatermark(): bool
+    {
+        return $this->visibleTier() === SiteTier::BASIC;
+    }
+
+    /**
+     * Блоки сайта в порядке из layout, готовые к выводу в шаблоне.
+     * Вариант "hero-b" разбирается в name = hero, variant = b (без варианта и неизвестный вариант — "a").
+     * На простом видимом уровне вариант всегда "a". Отбрасываются неизвестные блоки, блоки, не доступные на
+     * видимом уровне, и блоки без данных. Блоки с данными, которых нет в layout, добавляются перед контактами.
+     * Контакты выводятся всегда и стоят последними.
      *
-     * @return list<string>
+     * @return list<array{name: string, variant: string}>
      */
     public function sections(): array
     {
-        $sections = collect($this->layout ?: self::SECTIONS)
-            ->map(fn ($block) => explode('-', (string) $block)[0])
-            ->filter(fn (string $block) => in_array($block, self::SECTIONS, true))
-            ->unique()
-            ->values();
+        $settings = app(TierService::class)->settings($this->visibleTier());
+        $sections = [];
 
-        if (! $sections->contains('contacts')) {
-            $sections->push('contacts');
+        foreach ((array) ($this->layout ?: self::SECTIONS) as $entry) {
+            [$name, $variant] = array_pad(explode('-', (string) $entry, 2), 2, null);
+            $block = SiteBlock::tryFrom($name);
+
+            if (! $block || $block === SiteBlock::CONTACTS || isset($sections[$block->value])
+                || ! $settings->allowsBlock($block) || ! $this->hasBlockData($block)) {
+                continue;
+            }
+
+            $sections[$block->value] = [
+                'name' => $block->value,
+                'variant' => $settings->variants && in_array($variant, $block->variants(), true)
+                    ? $variant
+                    : SiteBlock::DEFAULT_VARIANT,
+            ];
         }
 
-        return $sections->all();
+        foreach (SiteBlock::cases() as $block) {
+            if ($block->isCore() || isset($sections[$block->value])
+                || ! $settings->allowsBlock($block) || ! $this->hasBlockData($block)) {
+                continue;
+            }
+
+            $sections[$block->value] = ['name' => $block->value, 'variant' => SiteBlock::DEFAULT_VARIANT];
+        }
+
+        $sections[SiteBlock::CONTACTS->value] = ['name' => SiteBlock::CONTACTS->value, 'variant' => SiteBlock::DEFAULT_VARIANT];
+
+        return array_values($sections);
+    }
+
+    /**
+     * Есть ли у блока данные для вывода. Цены, отзывы, график и район, фото — только из формы;
+     * «как я работаю» и FAQ — от ИИ.
+     */
+    public function hasBlockData(SiteBlock $block): bool
+    {
+        return match ($block) {
+            SiteBlock::PRICES => $this->prices() !== [],
+            SiteBlock::REVIEWS => $this->reviews() !== [],
+            SiteBlock::PROCESS => $this->processSteps() !== [],
+            SiteBlock::FAQ => $this->faq() !== [],
+            SiteBlock::GALLERY => $this->workPhotoUrls() !== [],
+            SiteBlock::COVERAGE => filled($this->raw_data['work_schedule'] ?? null) || filled($this->raw_data['service_area'] ?? null),
+            default => true,
+        };
+    }
+
+    /**
+     * Услуги для вывода: не больше, чем разрешает видимый уровень (4 или 6)
+     *
+     * @return list<array{title: string, description: string, icon: string}>
+     */
+    public function visibleServices(): array
+    {
+        $limit = app(TierService::class)->settings($this->visibleTier())->maxServices;
+
+        return array_slice(array_values((array) ($this->ai_content['services'] ?? [])), 0, $limit);
+    }
+
+    /**
+     * Цены «от …» из формы
+     *
+     * @return list<array{service: string, price_from: int}>
+     */
+    public function prices(): array
+    {
+        return array_values(array_filter((array) ($this->raw_data['prices'] ?? []), 'is_array'));
+    }
+
+    /**
+     * Отзывы из формы
+     *
+     * @return list<array{author: string, text: string}>
+     */
+    public function reviews(): array
+    {
+        return array_values(array_filter((array) ($this->raw_data['reviews'] ?? []), 'is_array'));
+    }
+
+    /**
+     * Шаги блока «Как я работаю» (пишет ИИ)
+     *
+     * @return list<array{title: string, text: string}>
+     */
+    public function processSteps(): array
+    {
+        return array_values((array) ($this->ai_content['process']['steps'] ?? []));
+    }
+
+    /**
+     * Вопросы и ответы (пишет ИИ)
+     *
+     * @return list<array{question: string, answer: string}>
+     */
+    public function faq(): array
+    {
+        return array_values((array) ($this->ai_content['faq'] ?? []));
+    }
+
+    /**
+     * Ссылка на фото мастера; null — фото нет или оно не доступно на видимом уровне
+     */
+    public function masterPhotoUrl(): ?string
+    {
+        $path = $this->photos['master'] ?? null;
+
+        if (! is_string($path) || $path === '' || ! $this->visibleTier()->isPaid()) {
+            return null;
+        }
+
+        return Storage::disk('public')->url($path);
+    }
+
+    /**
+     * Ссылки на фото работ; пусто, если фото нет или они не доступны на видимом уровне
+     *
+     * @return list<string>
+     */
+    public function workPhotoUrls(): array
+    {
+        if (! $this->visibleTier()->isPaid()) {
+            return [];
+        }
+
+        return array_values(array_map(
+            fn (string $path) => Storage::disk('public')->url($path),
+            array_filter((array) ($this->photos['works'] ?? []), 'is_string'),
+        ));
+    }
+
+    /**
+     * Заголовок страницы: SEO-title от ИИ на сложном видимом уровне, иначе по имени и сфере
+     */
+    public function seoTitle(): string
+    {
+        $title = $this->visibleTier() === SiteTier::PREMIUM ? ($this->ai_content['seo']['title'] ?? null) : null;
+
+        return is_string($title) && trim($title) !== ''
+            ? trim($title)
+            : ($this->raw_data['name_niche'] ?? '').' | Официальный сайт';
+    }
+
+    /**
+     * Описание страницы: SEO-description от ИИ на сложном видимом уровне, иначе подзаголовок hero
+     */
+    public function seoDescription(): string
+    {
+        $description = $this->visibleTier() === SiteTier::PREMIUM ? ($this->ai_content['seo']['description'] ?? null) : null;
+
+        if (! is_string($description) || trim($description) === '') {
+            $description = $this->ai_content['hero']['subheadline'] ?? '';
+        }
+
+        return trim((string) $description);
     }
 
     /**
@@ -135,6 +327,11 @@ class Project extends Model
     public function scopeCompleted(Builder $query): Builder
     {
         return $query->where('status', ProjectStatus::COMPLETED);
+    }
+
+    public function scopeNotFailed(Builder $query): Builder
+    {
+        return $query->where('status', '!=', ProjectStatus::FAILED);
     }
 
     public function scopeFailed(Builder $query): Builder

@@ -6,9 +6,11 @@ use App\Ai\Exceptions\AiGenerationException;
 use App\DTO\ProjectData;
 use App\Enums\AnalyticsEventType;
 use App\Enums\ProjectStatus;
+use App\Enums\ProjectTheme;
 use App\Models\Project;
 use App\Services\AiService;
 use App\Services\AnalyticsService;
+use App\Services\TierService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -22,8 +24,8 @@ use Throwable;
  * Генерация контента сайта.
  *
  * Тайминги согласованы:
- *   - один запрос к YandexGPT: до 60 с (+ до 15 с на IAM-токен);
- *   - $timeout = 120 с — с запасом на один такой запрос;
+ *   - один запрос к ИИ: до 60–90 с по уровню сайта (billing.tiers.*.ai_timeout) + до 15 с на IAM-токен;
+ *   - $timeout = 120 с — с запасом на один такой запрос (ai_timeout уровня не должен превышать 100 с);
  *   - retry_after очереди (config/queue.php) = 180 с > $timeout, иначе задачу возьмёт второй воркер;
  *   - всего не больше $tries = 3 запросов к ИИ на проект.
  */
@@ -61,7 +63,7 @@ class GenerateSiteJob implements ShouldQueue
         ];
     }
 
-    public function handle(AiService $aiService, AnalyticsService $analytics): void
+    public function handle(AiService $aiService, AnalyticsService $analytics, TierService $tiers): void
     {
         $this->project->refresh();
 
@@ -77,7 +79,8 @@ class GenerateSiteJob implements ShouldQueue
 
         try {
             $aiContent = $aiService->generateLandingContent(
-                ProjectData::fromArray($this->project->raw_data)
+                ProjectData::fromArray($this->project->raw_data),
+                $tiers->settings($this->project->tier),
             );
         } catch (AiGenerationException $e) {
             Log::warning("Job: ошибка генерации (попытка {$this->attempts()}/{$this->tries})", [
@@ -96,10 +99,17 @@ class GenerateSiteJob implements ShouldQueue
             throw $e;
         }
 
-        $this->project->update([
+        // Оформление, выбранное ИИ, живёт в колонках проекта, а не в ai_content
+        $layout = $aiContent['layout'] ?? null;
+        $theme = isset($aiContent['theme']) ? ProjectTheme::tryFrom($aiContent['theme']) : null;
+        unset($aiContent['layout'], $aiContent['theme']);
+
+        $this->project->update(array_filter([
             'ai_content' => $aiContent,
             'status' => ProjectStatus::COMPLETED,
-        ]);
+            'layout' => $layout,
+            'theme' => $theme,
+        ], fn ($value) => $value !== null));
 
         $analytics->record(AnalyticsEventType::SITE_GENERATED, $this->project->user, $this->project);
 

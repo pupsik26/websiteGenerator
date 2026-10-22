@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\ProjectStatus;
 use App\Enums\ProjectTheme;
+use App\Enums\SiteTier;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -73,7 +74,7 @@ class ProjectSeeder extends Seeder
                 'theme' => $themes[$index % count($themes)],
                 'layout' => $layouts[$index % count($layouts)],
                 'status' => ProjectStatus::COMPLETED,
-                'is_premium' => false,
+                'tier' => SiteTier::BASIC,
             ]);
         }
 
