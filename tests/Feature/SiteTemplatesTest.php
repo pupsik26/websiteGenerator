@@ -172,7 +172,7 @@ class SiteTemplatesTest extends TestCase
 
     public function test_variants_from_layout_are_rendered_on_paid_tier(): void
     {
-        config(['billing.test_tier' => 'premium']);
+        config(['billing.test_tier' => 'standard']);
         $this->project();
 
         $this->get('/site/ivan-test')
