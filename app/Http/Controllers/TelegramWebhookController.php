@@ -31,11 +31,16 @@ class TelegramWebhookController extends Controller
             // /start, /start <payload>, /start@BotName
             if ($chatId && ! empty($from['id']) && $this->isStartCommand($text)) {
                 // Пользователь — это отправитель (from.id); в группах chat.id — это ID группы
-                $this->userService->createOrUpdateFromTelegram((int) $from['id'], [
+                $user = $this->userService->createOrUpdateFromTelegram((int) $from['id'], [
                     'first_name' => $from['first_name'] ?? null,
                     'last_name' => $from['last_name'] ?? null,
                     'username' => $from['username'] ?? null,
                 ]);
+
+                $source = $this->startSource($text);
+                if ($source !== null) {
+                    $this->userService->rememberSource($user, $source);
+                }
 
                 $this->telegramService->sendWelcomeMessage((int) $chatId);
             }
@@ -48,6 +53,19 @@ class TelegramWebhookController extends Controller
         }
 
         return response()->json(['ok' => true]);
+    }
+
+    /**
+     * Метка источника из «/start <параметр>». Telegram допускает до 64 символов A-Z a-z 0-9 _ -;
+     * параметр другого формата игнорируется.
+     */
+    private function startSource(string $text): ?string
+    {
+        if (preg_match('/^\/start(?:@\w+)?\s+(\S+)/u', $text, $matches) !== 1) {
+            return null;
+        }
+
+        return preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $matches[1]) === 1 ? $matches[1] : null;
     }
 
     private function isStartCommand(string $text): bool
