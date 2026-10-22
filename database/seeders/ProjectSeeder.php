@@ -63,7 +63,7 @@ class ProjectSeeder extends Seeder
                     'services' => array_map(fn (string $title) => [
                         'title' => Str::ucfirst($title),
                         'description' => 'Сделаю аккуратно и в срок.',
-                        'icon' => '✅',
+                        'icon' => 'circle-check',
                     ], $serviceTitles),
                     'about' => [
                         'title' => 'Обо мне',

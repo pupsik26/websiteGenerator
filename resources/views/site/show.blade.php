@@ -5,9 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $project->raw_data['name_niche'] }} | Официальный сайт</title>
 
-    <!-- Шрифты -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
     <!-- Динамические CSS-переменные из Enum -->
     @php $colors = $project->theme->colors(); @endphp
     <style>
@@ -18,7 +15,7 @@
         }
     </style>
 
-    <!-- Наши стили -->
+    <!-- Наши стили (шрифт Inter подключается внутри, из public/fonts) -->
     <link rel="stylesheet" href="{{ asset('css/site.css') }}">
 
     <!-- Telegram WebApp (опционально, если сайт открывается внутри Telegram) -->
@@ -31,6 +28,7 @@
     </script>
 </head>
 <body>
+@use('App\Enums\SiteIcon')
 
 {{-- Порядок блоков задаётся полем layout проекта (hero-a/hero-b/... = блок hero) --}}
 @foreach($project->sections() as $section)
@@ -61,7 +59,7 @@
                 <div class="services-grid">
                     @foreach($project->ai_content['services'] as $service)
                         <div class="service-card">
-                            <span class="service-icon">{{ $service['icon'] }}</span>
+                            <span class="service-icon">{!! SiteIcon::fromServiceKey((string) ($service['icon'] ?? ''))->svg() !!}</span>
                             <h3>{{ $service['title'] }}</h3>
                             <p>{{ $service['description'] }}</p>
                         </div>
@@ -86,33 +84,33 @@
         <section class="contacts">
             <div class="container">
                 <h2 class="section-title">Свяжитесь со мной</h2>
-                <p style="opacity: 0.7; margin-bottom: 32px;">Готов обсудить ваш проект и ответить на любые вопросы</p>
+                <p class="contacts-lead">Готов обсудить ваш проект и ответить на любые вопросы</p>
 
                 <div class="contacts-grid">
                     <a href="{{ $project->phone_url }}" class="contact-pill">
-                        📞 {{ $project->raw_data['phone'] }}
+                        {!! SiteIcon::PHONE->svg() !!}<span>{{ $project->raw_data['phone'] }}</span>
                     </a>
 
                     @if(!empty($project->raw_data['messenger']))
                         @if($project->messenger_url)
                             <a href="{{ $project->messenger_url }}" class="contact-pill" target="_blank" rel="noopener noreferrer">
-                                💬 {{ $project->raw_data['messenger'] }}
+                                {!! SiteIcon::MESSAGE_CIRCLE->svg() !!}<span>{{ $project->raw_data['messenger'] }}</span>
                             </a>
                         @else
-                            <div class="contact-pill" style="cursor: default;">
-                                💬 {{ $project->raw_data['messenger'] }}
+                            <div class="contact-pill contact-static">
+                                {!! SiteIcon::MESSAGE_CIRCLE->svg() !!}<span>{{ $project->raw_data['messenger'] }}</span>
                             </div>
                         @endif
                     @endif
 
                     @if(!empty($project->raw_data['portfolio_link']))
-                        <a href="{{ $project->raw_data['portfolio_link'] }}" class="contact-pill" target="_blank" rel="noopener noreferrer" style="background: var(--accent-color); color: #fff; border-color: var(--accent-color);">
-                            📂 Смотреть примеры работ
+                        <a href="{{ $project->raw_data['portfolio_link'] }}" class="contact-pill contact-pill-accent" target="_blank" rel="noopener noreferrer">
+                            {!! SiteIcon::FOLDER->svg() !!}<span>Смотреть примеры работ</span>
                         </a>
                     @endif
 
-                    <div class="contact-pill" style="cursor: default; opacity: 0.8;">
-                        📍 {{ $project->raw_data['city'] }}
+                    <div class="contact-pill contact-static">
+                        {!! SiteIcon::MAP_PIN->svg() !!}<span>{{ $project->raw_data['city'] }}</span>
                     </div>
                 </div>
             </div>
@@ -124,14 +122,18 @@
 <!-- Footer -->
 <footer class="footer">
     <div class="container">
-        <p>Создано с помощью AI-генератора сайтов</p>
         @if(!$project->is_premium)
-            <p style="margin-top: 12px;">
-                <a href="#" style="color: var(--accent-color); text-decoration: none; font-weight: 600;">Убрать водяной знак (Premium)</a>
-            </p>
+            <a class="watermark" href="https://t.me/{{ config('services.telegram.bot_username') }}?start=site_{{ $project->id }}" target="_blank" rel="noopener">
+                Сайт сделан в {{ config('services.telegram.bot_name') }} за 1 минуту
+            </a>
         @endif
     </div>
 </footer>
+
+<!-- Закреплённая кнопка «Позвонить» (только на телефоне) -->
+<a href="{{ $project->phone_url }}" class="call-fab" aria-label="Позвонить">
+    {!! SiteIcon::PHONE->svg() !!}<span>Позвонить</span>
+</a>
 
 </body>
 </html>
