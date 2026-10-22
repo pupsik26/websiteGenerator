@@ -126,11 +126,16 @@ class ProjectNameAndTierSelectionTest extends TestCase
      */
     public static function servicesLimits(): array
     {
-        return ['basic' => ['basic', 1], 'standard' => ['standard', 4], 'premium' => ['premium', 6]];
+        $tiers = (require __DIR__.'/../../config/billing.php')['tiers'];
+
+        return array_map(
+            fn (string $tier) => [$tier, (int) $tiers[$tier]['max_services']],
+            ['basic' => 'basic', 'standard' => 'standard', 'premium' => 'premium'],
+        );
     }
 
     #[DataProvider('servicesLimits')]
-    public function test_services_limit_per_tier_is_one_four_six(string $tier, int $limit): void
+    public function test_services_limit_per_tier_matches_configured_limits(string $tier, int $limit): void
     {
         config(['billing.test_tier' => $tier]);
 
@@ -146,7 +151,7 @@ class ProjectNameAndTierSelectionTest extends TestCase
     {
         config(['billing.test_tier' => 'premium']);
 
-        $this->submit($this->payload(['tier' => 'standard', 'services' => $this->serviceRows(5)]))
+        $this->submit($this->payload(['tier' => 'standard', 'services' => $this->serviceRows(config('billing.tiers.standard.max_services') + 1)]))
             ->assertStatus(422)->assertJsonValidationErrors('services');
     }
 
@@ -251,7 +256,7 @@ class ProjectNameAndTierSelectionTest extends TestCase
         $this->getJson('/api/form-settings', $headers)
             ->assertOk()
             ->assertJsonPath('tier', 'premium')
-            ->assertJsonPath('max_services', 6)
+            ->assertJsonPath('max_services', config('billing.tiers.premium.max_services'))
             ->assertJsonPath('ai_theme', true)
             ->assertJsonCount(3, 'available_tiers')
             ->assertJsonPath('available_tiers.0.tier', 'basic');
@@ -259,8 +264,8 @@ class ProjectNameAndTierSelectionTest extends TestCase
         $this->getJson('/api/form-settings?tier=basic', $headers)
             ->assertOk()
             ->assertJsonPath('tier', 'basic')
-            ->assertJsonPath('max_services', 1)
-            ->assertJsonPath('services_tiers.2.max_services', 6)
+            ->assertJsonPath('max_services', config('billing.tiers.basic.max_services'))
+            ->assertJsonPath('services_tiers.2.max_services', config('billing.tiers.premium.max_services'))
             ->assertJsonPath('prices', false)
             ->assertJsonCount(3, 'themes')
             ->assertJsonCount(3, 'available_tiers');

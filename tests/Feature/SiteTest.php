@@ -220,16 +220,16 @@ class SiteTest extends TestCase
             ->assertDontSee('за 1 минуту');
     }
 
-    public function test_standard_site_uses_default_title_and_four_services(): void
+    public function test_standard_site_uses_default_title_and_configured_services_limit(): void
     {
         config(['billing.test_tier' => 'standard']);
         $project = $this->project();
         $content = $project->ai_content;
-        $content['services'] = array_fill(0, 6, $content['services'][0]);
+        $content['services'] = array_fill(0, config('billing.tiers.standard.max_services') + 2, $content['services'][0]);
         $content['seo'] = ['title' => 'SEO заголовок', 'description' => 'SEO описание'];
         $project->update(['tier' => SiteTier::STANDARD, 'ai_content' => $content]);
 
-        $this->assertCount(4, $project->fresh()->visibleServices());
+        $this->assertCount(config('billing.tiers.standard.max_services'), $project->fresh()->visibleServices());
         $this->get('/site/ivan-test')->assertSee('<title>Иван, ремонт | Официальный сайт</title>', false);
     }
 }

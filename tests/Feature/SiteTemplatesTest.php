@@ -43,14 +43,14 @@ class SiteTemplatesTest extends TestCase
             'tier' => SiteTier::PREMIUM,
             'raw_data' => [
                 'name_niche' => 'Иван, ремонт',
-                'services' => [
-                    ['title' => 'Укладка плитки', 'price_from' => 1500],
-                    ['title' => 'Услуга 2', 'price_from' => null],
-                    ['title' => 'Услуга 3', 'price_from' => null],
-                    ['title' => 'Услуга 4', 'price_from' => null],
-                    ['title' => 'Услуга 5', 'price_from' => 5000],
-                    ['title' => 'Услуга 6', 'price_from' => null],
-                ],
+                'services' => array_map(
+                    fn (int $number) => match ($number) {
+                        1 => ['title' => 'Укладка плитки', 'price_from' => 1500],
+                        6 => ['title' => 'Услуга 6', 'price_from' => 5000],
+                        default => ['title' => "Услуга {$number}", 'price_from' => null],
+                    },
+                    range(1, 9),
+                ),
                 'phone' => '+7 (999) 123-45-67',
                 'city' => 'Москва',
                 'experience_years' => 12,
@@ -62,7 +62,7 @@ class SiteTemplatesTest extends TestCase
                 'hero' => ['headline' => 'Ремонт без хлопот', 'subheadline' => 'Под ключ', 'cta_button' => 'Позвонить'],
                 'services' => array_map(
                     fn (int $number) => ['title' => "Услуга {$number}", 'description' => 'Описание', 'icon' => 'wrench'],
-                    range(1, 6),
+                    range(1, 9),
                 ),
                 'about' => ['title' => 'Обо мне', 'text' => 'Работаю давно'],
                 'process' => ['title' => 'Как я работаю', 'steps' => [['title' => 'Заявка', 'text' => 'Звонок']]],
@@ -74,6 +74,11 @@ class SiteTemplatesTest extends TestCase
             'layout' => ['hero-b', 'services-b', 'about-b', 'prices-b', 'reviews-b', 'process-b', 'gallery-b', 'faq-a', 'coverage-a', 'contacts-a'],
             'status' => ProjectStatus::COMPLETED,
         ], $overrides));
+    }
+
+    private function servicesLimit(string $tier): int
+    {
+        return (int) config("billing.tiers.{$tier}.max_services");
     }
 
     private function subscribe(User $user, SiteTier $tier, int $daysFromNow): void
@@ -110,7 +115,8 @@ class SiteTemplatesTest extends TestCase
             ->assertOk()
             ->assertSee('Ремонт без хлопот')
             ->assertSee('Услуга 1')
-            ->assertDontSee('Услуга 2')
+            ->assertSee('Услуга '.$this->servicesLimit('basic'))
+            ->assertDontSee('Услуга '.($this->servicesLimit('basic') + 1))
             ->assertSee('за 1 минуту')
             ->assertDontSee('Укладка плитки')
             ->assertDontSee('Анна Петрова')
@@ -142,21 +148,22 @@ class SiteTemplatesTest extends TestCase
             ->assertSee('sites/work-1.jpg')
             ->assertSee('sites/master.jpg')
             ->assertSee('12 лет')
-            ->assertSee('Услуга 4')
-            ->assertDontSee('Услуга 5')
+            ->assertSee('Услуга '.$this->servicesLimit('standard'))
+            ->assertDontSee('Услуга '.($this->servicesLimit('standard') + 1))
             ->assertDontSee('за 1 минуту')
             ->assertDontSee('og:title', false)
             ->assertSee('<title>Иван, ремонт | Официальный сайт</title>', false);
     }
 
-    public function test_premium_visible_tier_shows_six_services_and_seo_meta(): void
+    public function test_premium_visible_tier_shows_configured_services_and_seo_meta(): void
     {
         config(['billing.test_tier' => 'premium']);
         $this->project();
 
         $this->get('/site/ivan-test')
             ->assertOk()
-            ->assertSee('Услуга 6')
+            ->assertSee('Услуга '.$this->servicesLimit('premium'))
+            ->assertDontSee('Услуга '.($this->servicesLimit('premium') + 1))
             ->assertSee('<title>SEO заголовок</title>', false)
             ->assertSee('<meta property="og:title" content="SEO заголовок">', false)
             ->assertSee('<meta property="og:description" content="SEO описание">', false)
@@ -185,13 +192,13 @@ class SiteTemplatesTest extends TestCase
         $this->project($user);
 
         config(['billing.test_tier' => 'premium']);
-        $this->get('/site/ivan-test')->assertSee('class="price-', false)->assertSee('Укладка плитки')->assertSee('Услуга 5');
+        $this->get('/site/ivan-test')->assertSee('class="price-', false)->assertSee('Укладка плитки')->assertSee($this->nbsp('5 000'), false);
 
-        // Видимый уровень понижен до среднего: 4 услуги, цена пятой строки на сайт не попадает
+        // Видимый уровень понижен до среднего: цена строки сверх его лимита услуг на сайт не попадает
         config(['billing.test_tier' => 'standard']);
         $project = Project::firstOrFail();
         $this->assertSame([['service' => 'Укладка плитки', 'price_from' => 1500]], $project->prices());
-        $this->get('/site/ivan-test')->assertSee('Укладка плитки')->assertDontSee('5 000');
+        $this->get('/site/ivan-test')->assertSee('Укладка плитки')->assertDontSee($this->nbsp('5 000'), false);
     }
 
     public function test_legacy_project_with_services_string_and_separate_prices_renders_prices(): void
