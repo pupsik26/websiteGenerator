@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ $project->raw_data['name_niche'] }} | Официальный сайт</title>
+    <title>{{ $project->seoTitle() }}</title>
+    <meta name="description" content="{{ $project->seoDescription() }}">
 
     <!-- Динамические CSS-переменные из Enum -->
     @php $colors = $project->theme->colors(); @endphp
@@ -32,7 +33,7 @@
 
 {{-- Порядок блоков задаётся полем layout проекта (hero-a/hero-b/... = блок hero) --}}
 @foreach($project->sections() as $section)
-    @switch($section)
+    @switch($section['name'])
         @case('hero')
         <!-- Hero Block -->
         <section class="hero">
@@ -57,7 +58,7 @@
             <div class="container">
                 <h2 class="section-title">Чем я могу быть полезен</h2>
                 <div class="services-grid">
-                    @foreach($project->ai_content['services'] as $service)
+                    @foreach($project->visibleServices() as $service)
                         <div class="service-card">
                             <span class="service-icon">{!! SiteIcon::fromServiceKey((string) ($service['icon'] ?? ''))->svg() !!}</span>
                             <h3>{{ $service['title'] }}</h3>
@@ -122,7 +123,7 @@
 <!-- Footer -->
 <footer class="footer">
     <div class="container">
-        @if(!$project->is_premium)
+        @if($project->showsWatermark())
             <a class="watermark" href="https://t.me/{{ config('services.telegram.bot_username') }}?start=site_{{ $project->id }}" target="_blank" rel="noopener">
                 Сайт сделан в {{ config('services.telegram.bot_name') }} за 1 минуту
             </a>

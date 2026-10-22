@@ -8,6 +8,7 @@ enum AnalyticsEventType: string
     case PROJECT_CREATED = 'project_created';
     case SITE_GENERATED = 'site_generated';
     case GENERATION_FAILED = 'generation_failed';
+    case SITE_UPGRADED = 'site_upgraded';
 
     /**
      * Получить человекочитаемое название
@@ -19,6 +20,7 @@ enum AnalyticsEventType: string
             self::PROJECT_CREATED => 'Созданные сайты',
             self::SITE_GENERATED => 'Сгенерированные сайты',
             self::GENERATION_FAILED => 'Ошибки генерации',
+            self::SITE_UPGRADED => 'Улучшенные сайты',
         };
     }
 }

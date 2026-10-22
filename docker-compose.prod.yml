@@ -21,6 +21,8 @@ x-app: &app
         REDIS_HOST: redis
     volumes:
         - ./yandex_key.json:/var/www/html/yandex_key.json:ro
+        # Загруженные фото сайтов (диск public); nginx раздаёт их из того же тома
+        - storage_public:/var/www/html/storage/app/public
     networks:
         - website_network
     logging: *logging
@@ -60,6 +62,9 @@ services:
     nginx:
         image: ghcr.io/pupsik26/websitegenerator-nginx:${IMAGE_TAG:-latest}
         restart: unless-stopped
+        # /storage/... отдаётся прямо из тома, без симлинка storage:link
+        volumes:
+            - storage_public:/var/www/html/public/storage:ro
         networks:
             - website_network
         depends_on:
@@ -147,6 +152,7 @@ networks:
 
 volumes:
     mysql_data:
+    storage_public:
     redis_data:
     caddy_data:
     caddy_config:

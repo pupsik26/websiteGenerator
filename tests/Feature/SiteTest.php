@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\ProjectStatus;
 use App\Enums\ProjectTheme;
+use App\Enums\SiteTier;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -65,9 +66,10 @@ class SiteTest extends TestCase
             ->assertDontSee('Убрать водяной знак');
     }
 
-    public function test_watermark_is_hidden_for_premium_project(): void
+    public function test_watermark_is_hidden_for_paid_visible_tier(): void
     {
-        $this->project(['is_premium' => true]);
+        $this->project(['tier' => SiteTier::STANDARD]);
+        config(['billing.test_tier' => 'standard']);
 
         $this->get('/site/ivan-test')
             ->assertOk()
@@ -144,5 +146,90 @@ class SiteTest extends TestCase
     public function test_unknown_slug_returns_404(): void
     {
         $this->get('/site/nope')->assertNotFound();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function paidData(Project $project): array
+    {
+
+        return [
+            'tier' => SiteTier::PREMIUM,
+            'raw_data' => array_merge($project->raw_data, [
+                'prices' => [['service' => 'Плитка', 'price_from' => 1500]],
+                'reviews' => [['author' => 'Анна', 'text' => 'Отлично']],
+                'work_schedule' => 'Пн-Сб',
+            ]),
+            'ai_content' => array_merge($project->ai_content, [
+                'process' => ['title' => 'Как я работаю', 'steps' => [['title' => 'Заявка', 'text' => 'Звонок']]],
+                'faq' => [['question' => 'Сколько?', 'answer' => 'Недолго']],
+                'seo' => ['title' => 'SEO заголовок', 'description' => 'SEO описание'],
+            ]),
+            'layout' => ['hero-b', 'prices-b', 'services-a', 'reviews-a', 'faq-a', 'about-b', 'process-a', 'coverage-a', 'gallery-a', 'contacts-a'],
+        ];
+    }
+
+    public function test_premium_visible_tier_gets_variants_and_blocks_with_data_only(): void
+    {
+        config(['billing.test_tier' => 'premium']);
+        $project = $this->project();
+        $project->update($this->paidData($project));
+
+        $sections = $project->fresh()->sections();
+
+        $this->assertSame(
+            ['hero-b', 'prices-b', 'services-a', 'reviews-a', 'faq-a', 'about-b', 'process-a', 'coverage-a', 'contacts-a'],
+            array_map(fn (array $section) => $section['name'].'-'.$section['variant'], $sections),
+        );
+    }
+
+    public function test_blocks_without_data_are_not_listed_and_data_blocks_missing_from_layout_are_added(): void
+    {
+        config(['billing.test_tier' => 'standard']);
+        $project = $this->project();
+        $project->update($this->paidData($project));
+        $project->update(['layout' => ['hero', 'services', 'about', 'contacts'], 'raw_data' => array_diff_key($project->raw_data, ['reviews' => 1, 'work_schedule' => 1])]);
+
+        $names = array_column($project->fresh()->sections(), 'name');
+
+        $this->assertSame(['hero', 'services', 'about', 'prices', 'process', 'faq', 'contacts'], $names);
+    }
+
+    public function test_expired_subscription_shows_basic_site_with_watermark_and_no_paid_blocks(): void
+    {
+        $project = $this->project();
+        $project->update($this->paidData($project));
+
+        $sections = $project->fresh()->sections();
+
+        $this->assertSame(['hero', 'services', 'about', 'contacts'], array_column($sections, 'name'));
+        $this->assertSame(['a'], array_values(array_unique(array_column($sections, 'variant'))));
+        $this->get('/site/ivan-test')->assertSee('за 1 минуту')->assertDontSee('SEO заголовок');
+    }
+
+    public function test_premium_site_has_seo_meta_and_no_watermark(): void
+    {
+        config(['billing.test_tier' => 'premium']);
+        $project = $this->project();
+        $project->update($this->paidData($project));
+
+        $this->get('/site/ivan-test')
+            ->assertSee('<title>SEO заголовок</title>', false)
+            ->assertSee('<meta name="description" content="SEO описание">', false)
+            ->assertDontSee('за 1 минуту');
+    }
+
+    public function test_standard_site_uses_default_title_and_four_services(): void
+    {
+        config(['billing.test_tier' => 'standard']);
+        $project = $this->project();
+        $content = $project->ai_content;
+        $content['services'] = array_fill(0, 6, $content['services'][0]);
+        $content['seo'] = ['title' => 'SEO заголовок', 'description' => 'SEO описание'];
+        $project->update(['tier' => SiteTier::STANDARD, 'ai_content' => $content]);
+
+        $this->assertCount(4, $project->fresh()->visibleServices());
+        $this->get('/site/ivan-test')->assertSee('<title>Иван, ремонт | Официальный сайт</title>', false);
     }
 }

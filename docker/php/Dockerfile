@@ -21,6 +21,9 @@ RUN apt-get update && apt-get install -y \
 
 RUN docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd
 
+# Лимиты загрузки фото (до 7 файлов по 8 МБ)
+COPY docker/php/uploads.ini /usr/local/etc/php/conf.d/uploads.ini
+
 # Redis на PHP 8.4: обновляем канал и ставим расширение
 RUN pecl channel-update pecl.php.net \
     && pecl install redis \
