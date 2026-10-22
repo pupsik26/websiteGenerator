@@ -24,8 +24,10 @@ Route::get('/form-settings', [MiniAppController::class, 'formSettings'])
 Route::get('/profile', [ProfileController::class, 'show'])
     ->middleware('telegram.initdata');
 
-// Повтор и улучшение сайта: сначала initData, потом лимит по ID пользователя Telegram
+// Повтор, смена уровня и улучшение сайта: сначала initData, потом лимит по ID пользователя Telegram
 Route::post('/projects/{project}/regenerate', [ProjectController::class, 'regenerate'])
+    ->middleware(['telegram.initdata', 'throttle:project-action']);
+Route::post('/projects/{project}/tier', [ProjectController::class, 'changeTier'])
     ->middleware(['telegram.initdata', 'throttle:project-action']);
 Route::post('/projects/{project}/upgrade', [ProjectController::class, 'upgrade'])
     ->middleware(['telegram.initdata', 'throttle:project-action']);

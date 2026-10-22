@@ -120,6 +120,41 @@ class ProfileTest extends TestCase
             ->assertJsonPath('projects.0.actions.upgrade_to', null);
     }
 
+    public function test_profile_lists_available_tiers_and_tier_choices_per_site(): void
+    {
+        $this->profile()->assertOk()->assertJsonCount(1, 'available_tiers')->assertJsonPath('available_tiers.0.tier', 'basic');
+
+        $user = $this->user();
+        $this->subscribe($user, SiteTier::PREMIUM);
+        $this->project($user, ['tier' => SiteTier::PREMIUM]);
+
+        $this->profile()
+            ->assertOk()
+            ->assertJsonPath('available_tiers.0.tier', 'basic')
+            ->assertJsonPath('available_tiers.1.tier', 'standard')
+            ->assertJsonPath('available_tiers.2.label', 'Сложный')
+            ->assertJsonPath('projects.0.actions.can_change_tier', true)
+            ->assertJsonPath('projects.0.actions.change_tier_is_free', false)
+            ->assertJsonCount(2, 'projects.0.actions.tier_choices')
+            ->assertJsonPath('projects.0.actions.tier_choices.0.tier', 'basic')
+            ->assertJsonPath('projects.0.actions.tier_choices.1.tier', 'standard');
+    }
+
+    public function test_tier_change_is_hidden_when_no_repeats_left_or_no_other_tier(): void
+    {
+        $user = $this->user();
+        $this->subscribe($user, SiteTier::PREMIUM);
+        $this->project($user, ['tier' => SiteTier::PREMIUM, 'regenerations_count' => 100]);
+
+        $this->profile()->assertJsonPath('projects.0.actions.can_change_tier', false);
+
+        Project::query()->delete();
+        Subscription::query()->delete();
+        $this->project($user);
+
+        $this->profile()->assertJsonPath('projects.0.actions.can_change_tier', false);
+    }
+
     public function test_basic_user_gets_hint_without_upgrade_button(): void
     {
         $this->project($this->user());

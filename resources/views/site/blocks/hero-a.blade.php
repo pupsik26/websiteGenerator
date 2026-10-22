@@ -2,7 +2,7 @@
 <section class="hero">
     <div class="container">
         <div class="badge">
-            {{ $project->raw_data['name_niche'] }}
+            {{ $project->displayName() }}
         </div>
 
         <h1>{{ $project->ai_content['hero']['headline'] }}</h1>

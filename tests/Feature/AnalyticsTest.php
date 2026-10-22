@@ -97,7 +97,8 @@ class AnalyticsTest extends TestCase
             ->shouldReceive('validate')->andReturn(['id' => 817523376, 'first_name' => 'Вадим']);
 
         $this->postJson('/api/projects', [
-            'name_niche' => 'Иван, ремонт квартир',
+            'name' => 'Иван',
+            'niche' => 'ремонт квартир',
             'services' => 'Косметический ремонт',
             'phone' => '+79991234567',
             'city' => 'Москва',

@@ -35,12 +35,20 @@ class MiniAppController extends Controller
     public function formSettings(Request $request): JsonResponse
     {
         $telegramUser = (array) $request->attributes->get(ValidateTelegramInitData::ATTRIBUTE, []);
-        $tier = $this->tierService->userTierByTelegramId((int) ($telegramUser['id'] ?? 0));
+        $userTier = $this->tierService->userTierByTelegramId((int) ($telegramUser['id'] ?? 0));
+        $requested = SiteTier::tryFrom((string) $request->query('tier'));
+        $tier = $requested !== null && $userTier->isAtLeast($requested) ? $requested : $userTier;
         $settings = $this->tierService->settings($tier);
 
         return response()->json([
             'tier' => $tier->value,
             'tier_label' => $tier->label(),
+            'user_tier' => $userTier->value,
+            'available_tiers' => array_map(
+                fn (SiteTier $available) => ['tier' => $available->value, 'label' => $available->label()],
+                $this->tierService->availableTiers($userTier),
+            ),
+            'max_services' => $settings->maxServices,
             'themes' => array_map(
                 fn (string $theme) => ['value' => $theme, ...ProjectTheme::from($theme)->uiData()],
                 $settings->themes,

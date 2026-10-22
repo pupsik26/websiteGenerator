@@ -26,25 +26,33 @@ readonly class ProjectService
     ) {}
 
     /**
-     * Создает запись проекта и запускает фоновую генерацию на текущем уровне пользователя.
+     * Создает запись проекта и запускает фоновую генерацию на выбранном уровне (по умолчанию — максимальном
+     * уровне пользователя). Выбрать уровень выше своего нельзя. Лимит сайтов считается по уровню пользователя.
      *
      * @param  array{master?: ?UploadedFile, works?: list<UploadedFile>}  $photoFiles  Загруженные фото (платные уровни)
      *
-     * @throws TierLimitException Достигнут лимит сайтов уровня
+     * @throws TierLimitException Достигнут лимит сайтов уровня или выбранный уровень недоступен
      * @throws PhotoProcessingException Фото не удалось обработать
      */
-    public function createProject(ProjectData $data, User $user, array $photoFiles = []): Project
+    public function createProject(ProjectData $data, User $user, array $photoFiles = [], ?SiteTier $requestedTier = null): Project
     {
-        $tier = $this->tiers->userTier($user);
+        $userTier = $this->tiers->userTier($user);
+        $tier = $requestedTier ?? $userTier;
+
+        if (! $userTier->isAtLeast($tier)) {
+            throw TierLimitException::tierUnavailable($tier);
+        }
+
+        $limitSettings = $this->tiers->settings($userTier);
         $settings = $this->tiers->settings($tier);
         $theme = $this->resolveTheme($data->themePreference, $settings->themes);
 
-        $project = DB::transaction(function () use ($data, $user, $tier, $settings, $theme, $photoFiles): Project {
+        $project = DB::transaction(function () use ($data, $user, $tier, $limitSettings, $settings, $theme, $photoFiles): Project {
             // Блокируем строку пользователя, чтобы два одновременных запроса не обошли лимит сайтов
             User::whereKey($user->id)->lockForUpdate()->first();
 
-            if ($this->tiers->sitesUsed($user) >= $settings->maxSites) {
-                throw TierLimitException::sitesLimit($settings->maxSites);
+            if ($this->tiers->sitesUsed($user) >= $limitSettings->maxSites) {
+                throw TierLimitException::sitesLimit($limitSettings->maxSites);
             }
 
             $stored = $settings->allowsPhotos()
@@ -53,7 +61,7 @@ readonly class ProjectService
 
             return Project::create([
                 'user_id' => $user->id,
-                'slug' => $this->generateUniqueSlug($data->nameNiche),
+                'slug' => $this->generateUniqueSlug($data->name.' '.$data->niche),
                 'raw_data' => $data->toArray(),
                 'theme' => $theme,
                 'layout' => $this->getDefaultLayout(),
@@ -97,7 +105,7 @@ readonly class ProjectService
 
     /**
      * Улучшение: перегенерация на текущем (более высоком) уровне пользователя по тем же данным.
-     * Считается в лимит повторов, обновляет projects.tier и пишет событие site_upgraded.
+     * Обратная совместимость с POST /projects/{id}/upgrade: частный случай смены уровня.
      *
      * @throws TierLimitException
      */
@@ -109,13 +117,35 @@ readonly class ProjectService
             throw TierLimitException::alreadyAtTier();
         }
 
-        $previousTier = $project->tier;
-        $project = $this->restart($project, $userTier);
+        return $this->changeTier($project, $userTier);
+    }
 
-        $this->analytics->record(AnalyticsEventType::SITE_UPGRADED, $project->user, $project, [
-            'from' => $previousTier->value,
-            'to' => $userTier->value,
-        ]);
+    /**
+     * Смена уровня сайта на любой не выше уровня пользователя (вверх или вниз): перегенерация по тем же
+     * данным. Считается в лимит повторов (упавший сайт перезапускается бесплатно), обновляет projects.tier
+     * и пишет событие site_upgraded (вверх) или site_downgraded (вниз).
+     *
+     * @throws TierLimitException
+     */
+    public function changeTier(Project $project, SiteTier $target): Project
+    {
+        if (! $this->tiers->userTier($project->user)->isAtLeast($target)) {
+            throw TierLimitException::tierUnavailable($target);
+        }
+
+        if ($project->tier === $target) {
+            throw TierLimitException::sameTier();
+        }
+
+        $previousTier = $project->tier;
+        $project = $this->restart($project, $target);
+
+        $this->analytics->record(
+            $target->rank() > $previousTier->rank() ? AnalyticsEventType::SITE_UPGRADED : AnalyticsEventType::SITE_DOWNGRADED,
+            $project->user,
+            $project,
+            ['from' => $previousTier->value, 'to' => $target->value],
+        );
 
         return $project;
     }
@@ -179,9 +209,9 @@ readonly class ProjectService
     /**
      * Генерирует гарантированно уникальный slug без цикла проверок в БД.
      */
-    private function generateUniqueSlug(string $nameNiche): string
+    private function generateUniqueSlug(string $title): string
     {
-        $baseSlug = Str::slug($nameNiche);
+        $baseSlug = Str::slug($title);
 
         return $baseSlug.'-'.Str::ulid()->toBase32();
     }

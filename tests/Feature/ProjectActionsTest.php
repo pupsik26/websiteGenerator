@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\AnalyticsEventType;
 use App\Enums\ProjectStatus;
 use App\Enums\ProjectTheme;
 use App\Enums\SiteTier;
@@ -152,6 +153,100 @@ class ProjectActionsTest extends TestCase
         $this->postJson("/api/projects/{$project->id}/upgrade", [], self::HEADERS)
             ->assertStatus(422)
             ->assertJsonPath('success', false);
+
+        Queue::assertNothingPushed();
+    }
+
+    public function test_tier_can_be_raised_to_any_available_level(): void
+    {
+        $user = $this->user();
+        $this->subscribe($user, SiteTier::PREMIUM);
+        $project = $this->project($user, ['tier' => SiteTier::BASIC]);
+
+        $this->postJson("/api/projects/{$project->id}/tier", ['tier' => 'standard'], self::HEADERS)
+            ->assertOk()
+            ->assertJsonPath('project.tier', 'standard')
+            ->assertJsonPath('project.status', 'pending')
+            ->assertJsonPath('project.regenerations.used', 1);
+
+        $this->assertSame(SiteTier::STANDARD, $project->fresh()->tier);
+        Queue::assertPushed(GenerateSiteJob::class, 1);
+        $this->assertDatabaseHas('analytics_events', ['type' => AnalyticsEventType::SITE_UPGRADED->value, 'project_id' => $project->id]);
+    }
+
+    public function test_tier_can_be_lowered_and_costs_one_regeneration(): void
+    {
+        $user = $this->user();
+        $this->subscribe($user, SiteTier::PREMIUM);
+        $project = $this->project($user, ['tier' => SiteTier::PREMIUM]);
+
+        $this->postJson("/api/projects/{$project->id}/tier", ['tier' => 'standard'], self::HEADERS)
+            ->assertOk()
+            ->assertJsonPath('project.tier', 'standard')
+            ->assertJsonPath('project.regenerations.used', 1);
+
+        $this->assertSame(SiteTier::STANDARD, $project->fresh()->tier);
+        Queue::assertPushed(GenerateSiteJob::class, 1);
+        $this->assertDatabaseHas('analytics_events', ['type' => AnalyticsEventType::SITE_DOWNGRADED->value, 'project_id' => $project->id]);
+    }
+
+    public function test_tier_change_respects_regeneration_limit(): void
+    {
+        $user = $this->user();
+        $this->subscribe($user, SiteTier::PREMIUM);
+        $project = $this->project($user, ['tier' => SiteTier::PREMIUM, 'regenerations_count' => 100]);
+
+        $this->postJson("/api/projects/{$project->id}/tier", ['tier' => 'basic'], self::HEADERS)
+            ->assertStatus(422)
+            ->assertJsonPath('success', false);
+
+        $this->assertSame(SiteTier::PREMIUM, $project->fresh()->tier);
+        Queue::assertNothingPushed();
+    }
+
+    public function test_failed_site_changes_tier_for_free(): void
+    {
+        $user = $this->user();
+        $this->subscribe($user, SiteTier::PREMIUM);
+        $project = $this->project($user, ['tier' => SiteTier::PREMIUM, 'status' => ProjectStatus::FAILED, 'regenerations_count' => 100]);
+
+        $this->postJson("/api/projects/{$project->id}/tier", ['tier' => 'standard'], self::HEADERS)->assertOk();
+
+        $this->assertSame(100, $project->fresh()->regenerations_count);
+    }
+
+    public function test_tier_above_users_or_same_or_unknown_is_refused(): void
+    {
+        $user = $this->user();
+        $this->subscribe($user, SiteTier::STANDARD);
+        $project = $this->project($user, ['tier' => SiteTier::STANDARD]);
+
+        $this->postJson("/api/projects/{$project->id}/tier", ['tier' => 'premium'], self::HEADERS)->assertStatus(422)->assertJsonPath('success', false);
+        $this->postJson("/api/projects/{$project->id}/tier", ['tier' => 'standard'], self::HEADERS)->assertStatus(422)->assertJsonPath('success', false);
+        $this->postJson("/api/projects/{$project->id}/tier", ['tier' => 'bogus'], self::HEADERS)->assertStatus(422)->assertJsonValidationErrors('tier');
+        $this->postJson("/api/projects/{$project->id}/tier", [], self::HEADERS)->assertStatus(422)->assertJsonValidationErrors('tier');
+
+        Queue::assertNothingPushed();
+        $this->assertSame(0, $project->fresh()->regenerations_count);
+    }
+
+    public function test_foreign_project_tier_cannot_be_changed(): void
+    {
+        $foreign = $this->project($this->user(1));
+        $this->subscribe($this->user(), SiteTier::PREMIUM);
+
+        $this->postJson("/api/projects/{$foreign->id}/tier", ['tier' => 'standard'], self::HEADERS)->assertNotFound();
+
+        Queue::assertNothingPushed();
+    }
+
+    public function test_generating_site_tier_cannot_be_changed(): void
+    {
+        $user = $this->user();
+        $this->subscribe($user, SiteTier::PREMIUM);
+        $project = $this->project($user, ['tier' => SiteTier::PREMIUM, 'status' => ProjectStatus::GENERATING]);
+
+        $this->postJson("/api/projects/{$project->id}/tier", ['tier' => 'basic'], self::HEADERS)->assertStatus(422);
 
         Queue::assertNothingPushed();
     }

@@ -391,3 +391,83 @@ body {
     gap: 8px;
     margin-top: 12px;
 }
+
+/* Выбор уровня сайта */
+.tier-selector {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.tier-option {
+    flex: 1 1 90px;
+    margin: 0;
+    cursor: pointer;
+}
+.form-group .tier-option {
+    margin-bottom: 0;
+}
+.tier-option input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+}
+.tier-option span {
+    display: block;
+    padding: 12px 8px;
+    border: 1px solid var(--tg-theme-hint-color, #e0e0e0);
+    border-radius: 14px;
+    text-align: center;
+    font-size: 0.9rem;
+    color: var(--tg-theme-text-color, #000);
+    background: var(--tg-theme-secondary-bg-color, #f5f5f5);
+}
+.tier-option input:checked + span {
+    border-color: var(--tg-theme-button-color, #3390ec);
+    background: var(--tg-theme-button-color, #3390ec);
+    color: var(--tg-theme-button-text-color, #fff);
+}
+.tier-option input:focus-visible + span {
+    outline: 2px solid var(--tg-theme-button-color, #3390ec);
+    outline-offset: 2px;
+}
+
+/* Цены по услугам из основного поля */
+.price-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 130px);
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 14px;
+    background: var(--tg-theme-secondary-bg-color, #f5f5f5);
+}
+.price-service {
+    overflow-wrap: anywhere;
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+.price-row input {
+    background-color: var(--tg-theme-bg-color, #fff);
+    padding: 10px;
+}
+
+/* Смена уровня в карточке сайта */
+.tier-change {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 14px;
+    background: var(--tg-theme-secondary-bg-color, #f5f5f5);
+}
+.tier-change select {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid var(--tg-theme-hint-color, #e0e0e0);
+    border-radius: 12px;
+    font-size: 16px;
+    font-family: inherit;
+    background: var(--tg-theme-bg-color, #fff);
+    color: var(--tg-theme-text-color, #000);
+}

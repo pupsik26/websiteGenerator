@@ -26,6 +26,10 @@ class LandingPromptBuilder
         $services = $this->parseServices($data->services);
         $servicesList = implode("\n", array_map(fn (string $s) => "  - {$s}", $services));
         $servicesCount = min(count($services), $settings->maxServices) ?: 1;
+        $identity = $data->niche === ''
+            ? "- Имя и сфера: {$data->name}"
+            : "- Имя: {$data->name}
+- Сфера деятельности: {$data->niche}";
         $iconKeys = implode(', ', SiteIcon::serviceKeys());
         $portfolioHint = $data->portfolioLink ? "\n- Портфолио/примеры работ: {$data->portfolioLink}" : '';
         $experienceHint = $data->experienceYears ? "\n- Стаж: {$data->experienceYears} лет" : '';
@@ -55,7 +59,7 @@ class LandingPromptBuilder
 }
 
 ДАННЫЕ КЛИЕНТА:
-- Имя и сфера: {$data->nameNiche}
+{$identity}
 - Услуги:
 {$servicesList}
 - Город: {$data->city}{$experienceHint}{$portfolioHint}

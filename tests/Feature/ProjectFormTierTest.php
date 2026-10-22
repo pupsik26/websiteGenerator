@@ -31,8 +31,9 @@ class ProjectFormTierTest extends TestCase
     private function payload(array $overrides = []): array
     {
         return array_merge([
-            'name_niche' => 'Иван, ремонт квартир',
-            'services' => 'Косметический ремонт, Дизайн',
+            'name' => 'Иван',
+            'niche' => 'ремонт квартир',
+            'services' => 'Плитка, Обои, Дизайн',
             'phone' => '+79991234567',
             'city' => 'Москва',
         ], $overrides);

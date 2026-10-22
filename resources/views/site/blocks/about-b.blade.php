@@ -6,7 +6,7 @@
 <section class="about about-split">
     <div class="container about-split-grid {{ $photo ? '' : 'about-split-solo' }}">
         @if($photo)
-            <img src="{{ $photo }}" alt="{{ $project->raw_data['name_niche'] }}" class="about-photo" width="420" height="480" loading="lazy">
+            <img src="{{ $photo }}" alt="{{ $project->displayName() }}" class="about-photo" width="420" height="480" loading="lazy">
         @endif
         <div class="about-body">
             <h2 class="section-title">{{ $project->ai_content['about']['title'] }}</h2>

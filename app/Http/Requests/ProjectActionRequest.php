@@ -22,7 +22,7 @@ class ProjectActionRequest extends FormRequest
     }
 
     /**
-     * @return array<string, never>
+     * @return array<string, mixed>
      */
     public function rules(): array
     {

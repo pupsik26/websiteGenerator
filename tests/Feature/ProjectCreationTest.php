@@ -30,7 +30,8 @@ class ProjectCreationTest extends TestCase
     private function validPayload(array $overrides = []): array
     {
         return array_merge([
-            'name_niche' => 'Иван, ремонт квартир',
+            'name' => 'Иван',
+            'niche' => 'ремонт квартир',
             'services' => 'Косметический ремонт, Дизайн',
             'phone' => '+79991234567',
             'city' => 'Москва',
@@ -62,7 +63,9 @@ class ProjectCreationTest extends TestCase
 
         $project = Project::first();
         $this->assertNotNull($project);
-        $this->assertSame('Иван, ремонт квартир', $project->raw_data['name_niche']);
+        $this->assertSame('Иван', $project->raw_data['name']);
+        $this->assertSame('ремонт квартир', $project->raw_data['niche']);
+        $this->assertArrayNotHasKey('name_niche', $project->raw_data);
         $this->assertSame(self::REAL_TELEGRAM_ID, $project->user->telegram_id);
 
         $this->assertDatabaseHas('users', [
@@ -177,10 +180,11 @@ class ProjectCreationTest extends TestCase
         $this->mockInitDataUser(['id' => self::REAL_TELEGRAM_ID]);
 
         $this->postJson('/api/projects', [
-            'name_niche' => '',
+            'name' => '',
+            'niche' => '',
             'phone' => 'не_телефон',
         ], ['X-Telegram-Init-Data' => 'signed_init_data'])
             ->assertStatus(422)
-            ->assertJsonValidationErrors(['name_niche', 'phone', 'services', 'city']);
+            ->assertJsonValidationErrors(['name', 'niche', 'phone', 'services', 'city']);
     }
 }
