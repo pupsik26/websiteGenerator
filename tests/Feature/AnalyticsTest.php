@@ -99,7 +99,7 @@ class AnalyticsTest extends TestCase
         $this->postJson('/api/projects', [
             'name' => 'Иван',
             'niche' => 'ремонт квартир',
-            'services' => 'Косметический ремонт',
+            'services' => [['title' => 'Косметический ремонт']],
             'phone' => '+79991234567',
             'city' => 'Москва',
             'theme_preference' => 'midnight',

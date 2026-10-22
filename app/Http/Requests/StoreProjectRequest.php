@@ -2,14 +2,12 @@
 
 namespace App\Http\Requests;
 
-use App\DTO\ProjectData;
 use App\DTO\TierSettings;
 use App\Enums\ProjectTheme;
 use App\Enums\SiteBlock;
 use App\Enums\SiteTier;
 use App\Http\Middleware\ValidateTelegramInitData;
 use App\Services\TierService;
-use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -95,7 +93,7 @@ class StoreProjectRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:100'],
             'niche' => ['required', 'string', 'max:150'],
-            'services' => ['required', 'string', 'max:1000', $this->servicesCountRule($settings->maxServices)],
+            ...$this->serviceRules($settings),
             'phone' => ['required', 'string', 'max:20', 'regex:/^[\+]?[0-9\s\-\(\)]+$/'],
             // Telegram-ник (@username) или номер телефона для WhatsApp
             'messenger' => ['nullable', 'string', 'max:100', 'regex:/^(@?[A-Za-z][A-Za-z0-9_]{4,31}|\+?[0-9\s\-\(\)]{7,20})$/'],
@@ -106,19 +104,21 @@ class StoreProjectRequest extends FormRequest
     }
 
     /**
-     * В поле услуг должна быть хотя бы одна услуга и не больше лимита выбранного уровня
+     * Единый список услуг: от одной строки до лимита выбранного уровня. Цена «от» принимается только там,
+     * где её даёт уровень; на остальных уровнях поле не валидируется и не попадает в validated().
      */
-    private function servicesCountRule(int $max): Closure
+    private function serviceRules(TierSettings $settings): array
     {
-        return function (string $attribute, mixed $value, Closure $fail) use ($max): void {
-            $count = count(ProjectData::parseServices((string) $value));
+        $rules = [
+            'services' => ['required', 'array', 'min:1', 'max:'.$settings->maxServices],
+            'services.*.title' => ['required', 'string', 'max:100'],
+        ];
 
-            if ($count === 0) {
-                $fail('Укажите хотя бы одну услугу');
-            } elseif ($count > $max) {
-                $fail("На выбранном уровне можно указать не больше {$max} услуг через запятую");
-            }
-        };
+        if ($settings->allowsBlock(SiteBlock::PRICES)) {
+            $rules['services.*.price_from'] = ['nullable', 'integer', 'min:0', 'max:10000000'];
+        }
+
+        return $rules;
     }
 
     /**
@@ -132,12 +132,6 @@ class StoreProjectRequest extends FormRequest
 
         if ($settings->tier->isPaid()) {
             $rules['experience_years'] = ['nullable', 'integer', 'min:0', 'max:60'];
-        }
-
-        if ($settings->allowsBlock(SiteBlock::PRICES)) {
-            $rules['prices'] = ['nullable', 'array', 'max:6'];
-            $rules['prices.*.service'] = ['required', 'string', 'max:100'];
-            $rules['prices.*.price_from'] = ['required', 'integer', 'min:0', 'max:10000000'];
         }
 
         if ($settings->allowsBlock(SiteBlock::REVIEWS)) {
@@ -186,7 +180,13 @@ class StoreProjectRequest extends FormRequest
             'niche.max' => 'Сфера деятельности не должна превышать 150 символов',
 
             'services.required' => 'Укажите хотя бы одну услугу',
-            'services.max' => 'Описание услуг не должно превышать 1000 символов',
+            'services.array' => 'Услуги должны быть списком',
+            'services.min' => 'Укажите хотя бы одну услугу',
+            'services.max' => "На выбранном уровне можно указать не больше {$this->tierSettings()->maxServices} услуг",
+            'services.*.title.required' => 'Укажите название для каждой услуги',
+            'services.*.title.max' => 'Название услуги не должно превышать 100 символов',
+            'services.*.price_from.integer' => 'Цена указывается целым числом',
+            'services.*.price_from.min' => 'Цена не может быть отрицательной',
 
             'phone.required' => 'Укажите телефон для связи',
             'phone.regex' => 'Телефон должен быть в формате +79991234567',
@@ -204,12 +204,6 @@ class StoreProjectRequest extends FormRequest
 
             'experience_years.integer' => 'Стаж указывается целым числом лет',
             'experience_years.max' => 'Стаж не может быть больше 60 лет',
-
-            'prices.max' => 'Можно указать не больше 6 цен',
-            'prices.*.service.required' => 'Укажите название услуги для каждой цены',
-            'prices.*.service.max' => 'Название услуги в цене не должно превышать 100 символов',
-            'prices.*.price_from.required' => 'Укажите цену «от» для каждой услуги',
-            'prices.*.price_from.integer' => 'Цена указывается целым числом',
 
             'reviews.max' => 'Можно указать не больше 3 отзывов',
             'reviews.*.author.required' => 'Укажите имя автора отзыва',
@@ -246,7 +240,6 @@ class StoreProjectRequest extends FormRequest
             'portfolio_link' => 'ссылка на портфолио',
             'theme_preference' => 'тема дизайна',
             'experience_years' => 'стаж',
-            'prices' => 'цены',
             'reviews' => 'отзывы',
             'work_schedule' => 'график работы',
             'service_area' => 'район выезда',

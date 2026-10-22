@@ -49,6 +49,7 @@ class MiniAppController extends Controller
                 $this->tierService->availableTiers($userTier),
             ),
             'max_services' => $settings->maxServices,
+            'services_tiers' => $this->servicesTiers(),
             'themes' => array_map(
                 fn (string $theme) => ['value' => $theme, ...ProjectTheme::from($theme)->uiData()],
                 $settings->themes,
@@ -61,8 +62,20 @@ class MiniAppController extends Controller
             'photos' => $settings->allowsPhotos(),
             'max_work_photos' => $settings->maxWorkPhotos(),
             'max_photo_kb' => (int) config('billing.photos.max_file_kb', 8192),
-            'max_prices' => 6,
             'max_reviews' => 3,
         ]);
+    }
+
+    /**
+     * Лимит услуг по каждому уровню: форма показывает, сколько услуг даёт следующий уровень
+     *
+     * @return list<array{tier: string, label: string, max_services: int}>
+     */
+    private function servicesTiers(): array
+    {
+        return array_map(
+            fn (SiteTier $tier) => ['tier' => $tier->value, 'label' => $tier->label(), 'max_services' => $this->tierService->settings($tier)->maxServices],
+            SiteTier::cases(),
+        );
     }
 }

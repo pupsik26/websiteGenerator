@@ -14,6 +14,7 @@ use App\Services\TelegramInitDataService;
 use App\Services\TelegramService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ProjectNameAndTierSelectionTest extends TestCase
@@ -36,7 +37,7 @@ class ProjectNameAndTierSelectionTest extends TestCase
         return array_merge([
             'name' => 'Иван',
             'niche' => 'ремонт квартир',
-            'services' => 'Плитка, Обои, Дизайн',
+            'services' => [['title' => 'Плитка']],
             'phone' => '+79991234567',
             'city' => 'Москва',
         ], $overrides);
@@ -105,53 +106,102 @@ class ProjectNameAndTierSelectionTest extends TestCase
         $builder = new LandingPromptBuilder;
         $base = ['services' => 'Плитка', 'phone' => '+79991234567', 'city' => 'Москва'];
 
-        $new = str_replace('
-', '
-', $builder->buildForLanding(ProjectData::fromArray($base + ['name' => 'Иван', 'niche' => 'ремонт']), $settings));
+        $new = $builder->buildForLanding(ProjectData::fromArray($base + ['name' => 'Иван', 'niche' => 'ремонт']), $settings);
         $this->assertStringContainsString("- Имя: Иван\n- Сфера деятельности: ремонт", $new);
 
         $legacy = $builder->buildForLanding(ProjectData::fromArray($base + ['name_niche' => 'Иван']), $settings);
         $this->assertStringContainsString('- Имя и сфера: Иван', $legacy);
     }
 
-    public function test_prices_are_matched_to_services_and_extra_ones_dropped(): void
+    /**
+     * @return list<array{title: string}>
+     */
+    private function serviceRows(int $count): array
     {
-        config(['billing.test_tier' => 'standard']);
+        return array_map(fn (int $number) => ['title' => "Услуга {$number}"], range(1, $count));
+    }
 
-        $this->submit($this->payload([
-            'prices' => [
-                ['service' => 'обои  ', 'price_from' => 400],
-                ['service' => 'Несуществующая', 'price_from' => 999],
-                ['service' => 'Плитка', 'price_from' => 1500],
-                ['service' => 'ПЛИТКА', 'price_from' => 1],
-            ],
-        ]))->assertOk();
+    /**
+     * @return array<string, array{string, int}>
+     */
+    public static function servicesLimits(): array
+    {
+        $tiers = (require __DIR__.'/../../config/billing.php')['tiers'];
 
-        $this->assertSame(
-            [['service' => 'Плитка', 'price_from' => 1500], ['service' => 'Обои', 'price_from' => 400]],
-            Project::firstOrFail()->raw_data['prices'],
+        return array_map(
+            fn (string $tier) => [$tier, (int) $tiers[$tier]['max_services']],
+            ['basic' => 'basic', 'standard' => 'standard', 'premium' => 'premium'],
         );
     }
 
-    public function test_services_limit_depends_on_selected_tier(): void
+    #[DataProvider('servicesLimits')]
+    public function test_services_limit_per_tier_matches_configured_limits(string $tier, int $limit): void
     {
-        $six = 'Раз, Два, Три, Четыре, Пять, Шесть';
+        config(['billing.test_tier' => $tier]);
 
-        $this->submit($this->payload(['services' => $six]))->assertStatus(422)->assertJsonValidationErrors('services');
+        $this->submit($this->payload(['tier' => $tier, 'services' => $this->serviceRows($limit + 1)]))
+            ->assertStatus(422)->assertJsonValidationErrors('services');
+        $this->assertDatabaseCount('projects', 0);
 
-        config(['billing.test_tier' => 'standard']);
-        $this->submit($this->payload(['services' => $six]))->assertStatus(422)->assertJsonValidationErrors('services');
-
+        $this->submit($this->payload(['tier' => $tier, 'services' => $this->serviceRows($limit)]))->assertOk();
+        $this->assertCount($limit, Project::firstOrFail()->raw_data['services']);
     }
 
-    public function test_premium_allows_six_services_but_not_when_lower_tier_is_selected(): void
+    public function test_selecting_lower_tier_applies_its_services_limit(): void
     {
-        $six = 'Раз, Два, Три, Четыре, Пять, Шесть';
-
         config(['billing.test_tier' => 'premium']);
-        $this->submit($this->payload(['services' => $six.', Семь']))->assertStatus(422)->assertJsonValidationErrors('services');
-        $this->submit($this->payload(['services' => $six, 'tier' => 'standard']))->assertStatus(422)->assertJsonValidationErrors('services');
-        $this->submit($this->payload(['services' => $six]))->assertOk();
+
+        $this->submit($this->payload(['tier' => 'standard', 'services' => $this->serviceRows(config('billing.tiers.standard.max_services') + 1)]))
+            ->assertStatus(422)->assertJsonValidationErrors('services');
+    }
+
+    public function test_services_require_at_least_one_titled_row(): void
+    {
+        $this->submit($this->payload(['services' => []]))->assertStatus(422)->assertJsonValidationErrors('services');
+
+        foreach ([[['title' => '']], [['price_from' => 100]]] as $services) {
+            $this->submit($this->payload(['services' => $services]))->assertStatus(422)->assertJsonValidationErrors('services.0.title');
+        }
+
+        $this->assertDatabaseCount('projects', 0);
+    }
+
+    public function test_legacy_comma_string_is_rejected_by_new_contract(): void
+    {
+        $this->submit($this->payload(['services' => 'Плитка, Обои']))->assertStatus(422)->assertJsonValidationErrors('services');
+    }
+
+    public function test_prices_are_ignored_on_basic_and_saved_on_paid_tiers(): void
+    {
+        $services = [['title' => 'Плитка', 'price_from' => 1500]];
+
+        $this->submit($this->payload(['services' => $services]))->assertOk();
+        $this->assertSame([['title' => 'Плитка', 'price_from' => null]], Project::firstOrFail()->raw_data['services']);
+
+        foreach (['standard', 'premium'] as $tier) {
+            Project::query()->delete();
+            config(['billing.test_tier' => $tier]);
+            $this->submit($this->payload(['tier' => $tier, 'services' => [['title' => 'Плитка', 'price_from' => 1500], ['title' => 'Обои']]]))->assertOk();
+            $this->assertSame(
+                [['title' => 'Плитка', 'price_from' => 1500], ['title' => 'Обои', 'price_from' => null]],
+                Project::firstOrFail()->raw_data['services'],
+            );
+        }
+    }
+
+    public function test_legacy_project_services_string_and_prices_are_read(): void
+    {
+        $data = ProjectData::fromArray([
+            'name' => 'Иван', 'phone' => '+7', 'city' => 'Москва',
+            'services' => 'Плитка, Обои; Дизайн',
+            'prices' => [['service' => 'обои  ', 'price_from' => 400], ['service' => 'Нет такой', 'price_from' => 9], ['service' => 'ПЛИТКА', 'price_from' => 1500]],
+        ]);
+
+        $this->assertSame(
+            [['title' => 'Плитка', 'price_from' => 1500], ['title' => 'Обои', 'price_from' => 400], ['title' => 'Дизайн', 'price_from' => null]],
+            $data->services,
+        );
+        $this->assertArrayNotHasKey('prices', $data->toArray());
     }
 
     public function test_user_can_pick_lower_tier_on_creation(): void
@@ -206,7 +256,7 @@ class ProjectNameAndTierSelectionTest extends TestCase
         $this->getJson('/api/form-settings', $headers)
             ->assertOk()
             ->assertJsonPath('tier', 'premium')
-            ->assertJsonPath('max_services', 6)
+            ->assertJsonPath('max_services', config('billing.tiers.premium.max_services'))
             ->assertJsonPath('ai_theme', true)
             ->assertJsonCount(3, 'available_tiers')
             ->assertJsonPath('available_tiers.0.tier', 'basic');
@@ -214,7 +264,8 @@ class ProjectNameAndTierSelectionTest extends TestCase
         $this->getJson('/api/form-settings?tier=basic', $headers)
             ->assertOk()
             ->assertJsonPath('tier', 'basic')
-            ->assertJsonPath('max_services', 4)
+            ->assertJsonPath('max_services', config('billing.tiers.basic.max_services'))
+            ->assertJsonPath('services_tiers.2.max_services', config('billing.tiers.premium.max_services'))
             ->assertJsonPath('prices', false)
             ->assertJsonCount(3, 'themes')
             ->assertJsonCount(3, 'available_tiers');

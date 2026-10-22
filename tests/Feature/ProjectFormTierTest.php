@@ -33,7 +33,7 @@ class ProjectFormTierTest extends TestCase
         return array_merge([
             'name' => 'Иван',
             'niche' => 'ремонт квартир',
-            'services' => 'Плитка, Обои, Дизайн',
+            'services' => [['title' => 'Плитка']],
             'phone' => '+79991234567',
             'city' => 'Москва',
         ], $overrides);
@@ -42,8 +42,8 @@ class ProjectFormTierTest extends TestCase
     private function paidPayload(array $overrides = []): array
     {
         return $this->payload(array_merge([
+            'services' => [['title' => 'Плитка', 'price_from' => 1500]],
             'experience_years' => 12,
-            'prices' => [['service' => 'Плитка', 'price_from' => 1500], ['service' => 'Обои', 'price_from' => 400]],
             'reviews' => [['author' => 'Анна', 'text' => 'Всё аккуратно']],
             'work_schedule' => 'Пн-Сб 9:00-20:00',
             'service_area' => 'Москва и область',
@@ -64,7 +64,8 @@ class ProjectFormTierTest extends TestCase
 
         $project = Project::firstOrFail();
         $this->assertSame(SiteTier::BASIC, $project->tier);
-        foreach (['experience_years', 'prices', 'reviews', 'work_schedule', 'service_area'] as $key) {
+        $this->assertNull($project->raw_data['services'][0]['price_from']);
+        foreach (['experience_years', 'reviews', 'work_schedule', 'service_area'] as $key) {
             $this->assertEmpty($project->raw_data[$key] ?? null);
         }
         $this->assertNull($project->photos);
@@ -88,7 +89,8 @@ class ProjectFormTierTest extends TestCase
         $project = Project::firstOrFail();
         $this->assertSame(SiteTier::STANDARD, $project->tier);
         $this->assertSame(12, $project->raw_data['experience_years']);
-        $this->assertSame('Плитка', $project->raw_data['prices'][0]['service']);
+        $this->assertSame([['title' => 'Плитка', 'price_from' => 1500]], $project->raw_data['services']);
+        $this->assertArrayNotHasKey('prices', $project->raw_data);
         $this->assertSame('Анна', $project->raw_data['reviews'][0]['author']);
         $this->assertSame('Москва и область', $project->raw_data['service_area']);
     }
@@ -108,11 +110,11 @@ class ProjectFormTierTest extends TestCase
 
         $this->submit($this->paidPayload([
             'experience_years' => 'много',
-            'prices' => [['service' => 'Плитка']],
+            'services' => [['title' => 'Плитка', 'price_from' => 'дорого']],
             'reviews' => array_fill(0, 4, ['author' => 'А', 'text' => 'Б']),
             'work_schedule' => str_repeat('я', 256),
         ]))->assertStatus(422)->assertJsonValidationErrors([
-            'experience_years', 'prices.0.price_from', 'reviews', 'work_schedule',
+            'experience_years', 'services.0.price_from', 'reviews', 'work_schedule',
         ]);
 
         $this->assertDatabaseCount('projects', 0);

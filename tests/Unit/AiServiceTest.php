@@ -60,11 +60,14 @@ class AiServiceTest extends TestCase
         );
     }
 
-    private function projectData(?string $theme = null): ProjectData
+    /**
+     * @param  list<string>  $titles
+     */
+    private function projectData(?string $theme = null, array $titles = ['Плитка', 'Обои']): ProjectData
     {
         return ProjectData::fromArray([
             'name_niche' => 'Иван, ремонт',
-            'services' => 'Плитка, Обои, Покраска',
+            'services' => array_map(fn (string $title) => ['title' => $title, 'price_from' => null], $titles),
             'phone' => '+79991234567',
             'city' => 'Москва',
             'theme_preference' => $theme,
@@ -101,16 +104,40 @@ class AiServiceTest extends TestCase
         $this->assertSame('Обо мне', $result['about']['title']);
     }
 
-    public function test_drops_unknown_fields_and_limits_services(): void
+    public function test_drops_unknown_fields_and_cuts_extra_services_to_entered_count(): void
     {
         $content = $this->validContent();
         $content['hero']['evil'] = '<script>';
-        $content['services'] = array_fill(0, 7, ['title' => 'T', 'description' => 'D', 'icon' => 'I']);
+        $content['services'] = array_fill(0, 7, ['title' => 'Выдумка', 'description' => 'D', 'icon' => 'wrench']);
 
         $result = $this->service(json_encode($content))->generateLandingContent($this->projectData(), $this->settings());
 
         $this->assertArrayNotHasKey('evil', $result['hero']);
-        $this->assertCount(LandingPromptBuilder::SERVICES_COUNT, $result['services']);
+        $this->assertSame(['Плитка', 'Обои'], array_column($result['services'], 'title'));
+    }
+
+    public function test_titles_and_order_come_from_entered_rows_ai_gives_description_and_icon(): void
+    {
+        $content = $this->validContent();
+        $content['services'] = [
+            ['title' => 'Переписанное название', 'description' => 'Чисто', 'icon' => 'paintbrush'],
+            ['title' => 'Другое', 'description' => 'Ровно', 'icon' => 'wrench'],
+        ];
+
+        $result = $this->service(json_encode($content))->generateLandingContent($this->projectData(), $this->settings());
+
+        $this->assertSame(['Плитка', 'Обои'], array_column($result['services'], 'title'));
+        $this->assertSame(['Чисто', 'Ровно'], array_column($result['services'], 'description'));
+    }
+
+    public function test_rejects_response_with_fewer_services_than_entered(): void
+    {
+        $content = $this->validContent();
+        array_pop($content['services']);
+
+        $this->expectException(AiGenerationException::class);
+
+        $this->service(json_encode($content))->generateLandingContent($this->projectData(), $this->settings());
     }
 
     public function test_keeps_known_icon_key(): void
@@ -226,9 +253,21 @@ class AiServiceTest extends TestCase
     {
         $prompt = (new LandingPromptBuilder)->buildForLanding($this->projectData(), $this->settings());
 
-        $this->assertStringContainsString('РОВНО 3', $prompt);
-        $this->assertStringContainsString('  - Плитка', $prompt);
-        $this->assertStringContainsString('  - Покраска', $prompt);
+        $this->assertStringContainsString('РОВНО 2', $prompt);
+        $this->assertStringContainsString('  1. Плитка', $prompt);
+        $this->assertStringContainsString('  2. Обои', $prompt);
+        $this->assertStringContainsString('Не добавляй, не удаляй', $prompt);
+        $this->assertStringContainsString('Поле title копируй из списка клиента дословно', $prompt);
+    }
+
+    public function test_prompt_lists_only_services_within_tier_limit(): void
+    {
+        $titles = ['Раз', 'Два', 'Три', 'Четыре', 'Пять'];
+        $prompt = (new LandingPromptBuilder)->buildForLanding($this->projectData(null, $titles), $this->settings(SiteTier::STANDARD));
+
+        $this->assertStringContainsString('РОВНО 4', $prompt);
+        $this->assertStringContainsString('  4. Четыре', $prompt);
+        $this->assertStringNotContainsString('Пять', $prompt);
     }
 
     /**
@@ -291,14 +330,15 @@ class AiServiceTest extends TestCase
         $this->assertArrayNotHasKey('theme', $withOwnTheme);
     }
 
-    public function test_premium_tier_allows_six_services_other_tiers_four(): void
+    public function test_services_count_is_capped_by_tier_limit(): void
     {
+        $titles = ['Раз', 'Два', 'Три', 'Четыре', 'Пять', 'Шесть', 'Семь'];
         $content = $this->paidContent();
-        $content['services'] = array_fill(0, 8, ['title' => 'T', 'description' => 'D', 'icon' => 'wrench']);
+        $content['services'] = array_map(fn (string $title) => ['title' => $title, 'description' => 'D', 'icon' => 'wrench'], $titles);
         $service = $this->service(json_encode($content));
 
-        $this->assertCount(6, $service->generateLandingContent($this->projectData(), $this->settings(SiteTier::PREMIUM))['services']);
-        $this->assertCount(4, $service->generateLandingContent($this->projectData(), $this->settings(SiteTier::STANDARD))['services']);
+        $this->assertCount(6, $service->generateLandingContent($this->projectData(null, $titles), $this->settings(SiteTier::PREMIUM))['services']);
+        $this->assertCount(4, $service->generateLandingContent($this->projectData(null, $titles), $this->settings(SiteTier::STANDARD))['services']);
     }
 
     public function test_ai_cannot_invent_prices_reviews_schedule_or_area(): void
@@ -352,7 +392,7 @@ class AiServiceTest extends TestCase
         $this->assertStringContainsString('"seo"', $premium);
         $this->assertStringContainsString('hero-b', $premium);
         $this->assertStringContainsString('"theme"', $premium);
-        $this->assertStringContainsString('РОВНО 3', $premium);
+        $this->assertStringContainsString('РОВНО 2', $premium);
         $this->assertStringContainsString('Стаж: 12 лет', $premium);
         $this->assertStringContainsString('Цены, отзывы, график работы и район выезда в JSON НЕ добавляй', $premium);
     }

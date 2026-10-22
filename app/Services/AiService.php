@@ -23,8 +23,6 @@ class AiService
 
     private const array ABOUT_FIELDS = ['title', 'text'];
 
-    private const array SERVICE_FIELDS = ['title', 'description'];
-
     public function __construct(
         private readonly AiProviderInterface $aiProvider,
         private readonly LandingPromptBuilder $promptBuilder,
@@ -77,20 +75,24 @@ class AiService
         $hero = $this->requireStrings($data['hero'] ?? null, self::HERO_FIELDS, 'hero');
         $about = $this->requireStrings($data['about'] ?? null, self::ABOUT_FIELDS, 'about');
 
-        if (! is_array($data['services'] ?? null) || ! array_is_list($data['services']) || $data['services'] === []) {
-            throw AiGenerationException::invalidStructure('поле services должно быть непустым массивом');
+        $titles = LandingPromptBuilder::inputServices($input, $settings);
+        $aiServices = $data['services'] ?? null;
+
+        if (! is_array($aiServices) || ! array_is_list($aiServices) || count($aiServices) < count($titles)) {
+            throw AiGenerationException::invalidStructure('поле services должно содержать описание каждой введённой услуги ('.count($titles).')');
         }
 
+        // Услуг ровно столько, сколько ввёл клиент, названия и порядок — его; от ИИ только описание и иконка
         $services = [];
-        foreach ($data['services'] as $index => $service) {
-            $item = $this->requireStrings($service, self::SERVICE_FIELDS, "services[{$index}]");
-            $item['icon'] = SiteIcon::fromServiceKey(is_string($service['icon'] ?? null) ? $service['icon'] : '')->value;
-            $services[] = $item;
+        foreach ($titles as $index => $title) {
+            $service = $aiServices[$index];
+            $item = $this->requireStrings($service, ['description'], "services[{$index}]");
+            $services[] = ['title' => $title, 'description' => $item['description'], 'icon' => SiteIcon::fromServiceKey(is_string($service['icon'] ?? null) ? $service['icon'] : '')->value];
         }
 
         $result = [
             'hero' => $hero,
-            'services' => array_slice($services, 0, $settings->maxServices),
+            'services' => $services,
             'about' => $about,
         ];
 

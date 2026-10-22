@@ -196,7 +196,7 @@ class Project extends Model
     }
 
     /**
-     * Услуги для вывода: не больше, чем разрешает видимый уровень (4 или 6)
+     * Услуги для вывода: не больше, чем разрешает видимый уровень (max_services в config/billing.php)
      *
      * @return list<array{title: string, description: string, icon: string}>
      */
@@ -208,13 +208,36 @@ class Project extends Model
     }
 
     /**
-     * Цены «от …» из формы
+     * Строки услуг из формы: новый формат [{title, price_from}] и старый (строка через запятую
+     * плюс отдельный список цен в raw_data['prices'])
+     *
+     * @return list<array{title: string, price_from: int|null}>
+     */
+    public function serviceRows(): array
+    {
+        return ProjectData::normalizeServices(
+            $this->raw_data['services'] ?? [],
+            (array) ($this->raw_data['prices'] ?? []),
+        );
+    }
+
+    /**
+     * Цены «от …» из тех же строк услуг; учитываются только услуги, которые помещаются в лимит видимого уровня
      *
      * @return list<array{service: string, price_from: int}>
      */
     public function prices(): array
     {
-        return array_values(array_filter((array) ($this->raw_data['prices'] ?? []), 'is_array'));
+        $limit = app(TierService::class)->settings($this->visibleTier())->maxServices;
+        $prices = [];
+
+        foreach (array_slice($this->serviceRows(), 0, $limit) as $row) {
+            if ($row['price_from'] !== null) {
+                $prices[] = ['service' => $row['title'], 'price_from' => $row['price_from']];
+            }
+        }
+
+        return $prices;
     }
 
     /**
