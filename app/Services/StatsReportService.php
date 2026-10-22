@@ -11,11 +11,6 @@ use Illuminate\Support\Facades\DB;
 class StatsReportService
 {
     /**
-     * Тип события оплаты. Enum-кейс появится вместе с оплатой, пока считаем по строке.
-     */
-    private const string PAYMENT_EVENT = 'payment_succeeded';
-
-    /**
      * Собрать сводку за период (включительно). Даты — дни в часовом поясе статистики.
      *
      * @return array{
@@ -26,6 +21,8 @@ class StatsReportService
      *     projects_created: int,
      *     generation_failed: int,
      *     payments: int,
+     *     renewals: int,
+     *     expired: int,
      *     views: int,
      * }
      */
@@ -56,7 +53,9 @@ class StatsReportService
             'users_by_source' => $usersBySource,
             'projects_created' => $eventCount(AnalyticsEventType::PROJECT_CREATED->value),
             'generation_failed' => $eventCount(AnalyticsEventType::GENERATION_FAILED->value),
-            'payments' => $eventCount(self::PAYMENT_EVENT),
+            'payments' => $eventCount(AnalyticsEventType::PAYMENT_SUCCEEDED->value),
+            'renewals' => $eventCount(AnalyticsEventType::SUBSCRIPTION_RENEWED->value),
+            'expired' => $eventCount(AnalyticsEventType::SUBSCRIPTION_EXPIRED->value),
             'views' => (int) DB::table('project_daily_views')
                 ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
                 ->sum('views'),
@@ -83,7 +82,8 @@ class StatsReportService
 
         $lines[] = "Создано сайтов: {$report['projects_created']}";
         $lines[] = "Ошибки генерации: {$report['generation_failed']}";
-        $lines[] = "Оплаты: {$report['payments']}";
+        $lines[] = "Оплаты: {$report['payments']} (из них автопродлений: {$report['renewals']})";
+        $lines[] = "Истекло подписок: {$report['expired']}";
         $lines[] = "Просмотры сайтов: {$report['views']}";
 
         return implode("\n", $lines);

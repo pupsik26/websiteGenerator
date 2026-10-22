@@ -385,3 +385,9 @@ body {
     text-align: center;
     color: var(--tg-theme-hint-color, #888);
 }
+
+.summary-buy {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+}
