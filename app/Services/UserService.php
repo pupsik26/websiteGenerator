@@ -29,6 +29,14 @@ class UserService
     }
 
     /**
+     * Запомнить источник пользователя (метка из /start). Пишется один раз: если источник уже есть, ничего не меняется.
+     */
+    public function rememberSource(User $user, string $source): void
+    {
+        User::whereKey($user->getKey())->whereNull('source')->update(['source' => $source]);
+    }
+
+    /**
      * Получить пользователя по Telegram ID
      */
     public function findByTelegramId(int $telegramId): ?User
