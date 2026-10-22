@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\DTO\ProjectData;
-use App\Enums\AnalyticsEventType;
 use App\Enums\ProjectStatus;
 use App\Enums\ProjectTheme;
 use App\Jobs\GenerateSiteJob;
@@ -14,8 +13,6 @@ use Illuminate\Support\Str;
 
 readonly class ProjectService
 {
-    public function __construct(private AnalyticsService $analytics) {}
-
     /**
      * Создает запись проекта и запускает фоновую генерацию.
      */
@@ -40,8 +37,6 @@ readonly class ProjectService
             'user_id' => $user->id,
             'theme' => $theme->value,
         ]);
-
-        $this->analytics->record(AnalyticsEventType::PROJECT_CREATED, $user, $project, ['theme' => $theme->value]);
 
         // Адрес сайта фиксируем сейчас, в веб-запросе: route() берёт домен, на который пришла
         // заявка (актуальный адрес ngrok при локальной разработке). Воркер очереди читает

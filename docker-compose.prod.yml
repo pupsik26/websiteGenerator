@@ -46,16 +46,6 @@ services:
             redis:
                 condition: service_healthy
 
-    # Планировщик: ежедневная сводка владельцу (stats:daily-report) и другие задачи schedule
-    scheduler:
-        <<: *app
-        command: php artisan schedule:work
-        depends_on:
-            mysql:
-                condition: service_healthy
-            redis:
-                condition: service_healthy
-
     # Статика из public/ внутри образа; PHP отдаёт контейнеру php
     nginx:
         image: ghcr.io/pupsik26/websitegenerator-nginx:${IMAGE_TAG:-latest}

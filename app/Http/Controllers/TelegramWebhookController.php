@@ -2,8 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\AnalyticsEventType;
-use App\Services\AnalyticsService;
 use App\Services\TelegramService;
 use App\Services\UserService;
 use Illuminate\Http\JsonResponse;
@@ -16,7 +14,6 @@ class TelegramWebhookController extends Controller
     public function __construct(
         private readonly TelegramService $telegramService,
         private readonly UserService $userService,
-        private readonly AnalyticsService $analytics,
     ) {}
 
     /**
@@ -43,10 +40,7 @@ class TelegramWebhookController extends Controller
                 $source = $this->startSource($text);
                 if ($source !== null) {
                     $this->userService->rememberSource($user, $source);
-                    $user->refresh();
                 }
-
-                $this->analytics->record(AnalyticsEventType::BOT_STARTED, $user);
 
                 $this->telegramService->sendWelcomeMessage((int) $chatId);
             }
