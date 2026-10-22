@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\MiniAppController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\TelegramWebhookController;
 use Illuminate\Support\Facades\Route;
@@ -17,3 +18,13 @@ Route::post('/projects', [ProjectController::class, 'store'])
 // Настройки формы по уровню пользователя (поля, темы, лимиты фото)
 Route::get('/form-settings', [MiniAppController::class, 'formSettings'])
     ->middleware('telegram.initdata');
+
+// Профиль: уровень, лимиты и сайты пользователя
+Route::get('/profile', [ProfileController::class, 'show'])
+    ->middleware('telegram.initdata');
+
+// Повтор и улучшение сайта: сначала initData, потом лимит по ID пользователя Telegram
+Route::post('/projects/{project}/regenerate', [ProjectController::class, 'regenerate'])
+    ->middleware(['telegram.initdata', 'throttle:project-action']);
+Route::post('/projects/{project}/upgrade', [ProjectController::class, 'upgrade'])
+    ->middleware(['telegram.initdata', 'throttle:project-action']);

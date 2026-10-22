@@ -93,6 +93,20 @@ class TierService
     }
 
     /**
+     * Подписка, которая даёт пользователю текущий уровень (с самым поздним концом периода)
+     */
+    public function entitlingSubscription(User $user): ?Subscription
+    {
+        $tier = $this->userTier($user);
+
+        return Subscription::where('user_id', $user->id)
+            ->where('tier', $tier->value)
+            ->entitling((int) config('billing.grace_days', 7))
+            ->orderByDesc('current_period_end')
+            ->first();
+    }
+
+    /**
      * Сколько сайтов пользователь уже занял (упавшая генерация место не занимает).
      */
     public function sitesUsed(User $user): int

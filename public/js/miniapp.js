@@ -300,5 +300,225 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    // ---- Вкладки и профиль ----
+    const tabs = document.getElementById('tabs');
+    const createView = document.getElementById('createView');
+    const profileView = document.getElementById('profileView');
+    const profileSummary = document.getElementById('profileSummary');
+    const siteList = document.getElementById('siteList');
+    const POLL_INTERVAL_MS = 4000;
+
+    let activeTab = 'create';
+    let pollTimer = null;
+    let profileLoaded = false;
+    let hasGenerating = false;
+
+    const authHeaders = { 'Accept': 'application/json', 'X-Telegram-Init-Data': tg.initData };
+
+    const el = (tag, className, text) => {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    };
+
+    const formatDate = (iso) => new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+
+    const renderSummary = (profile) => {
+        const head = el('div', 'summary-head');
+        head.append(el('span', 'summary-title', 'Ваш уровень'), el('span', 'tier-badge', profile.tier_label));
+
+        const lines = [
+            el('p', 'summary-line', `Сайтов: ${profile.limits.sites_used} из ${profile.limits.sites_max}`),
+            el('p', 'summary-line', `Повторов на каждый сайт: до ${profile.limits.regenerations_max}`),
+        ];
+
+        if (profile.subscription) {
+            const sub = profile.subscription;
+            const text = sub.is_in_grace
+                ? `Подписка закончилась ${formatDate(sub.ends_at)}, уровень ещё действует в льготный период`
+                : `Подписка действует до ${formatDate(sub.ends_at)}`;
+            lines.push(el('p', 'summary-line', text));
+        }
+
+        profileSummary.replaceChildren(head, ...lines);
+    };
+
+    const renderViews = (views) => {
+        const box = el('div', 'views');
+        box.append(el('span', 'views-total', `Просмотры: ${views.total}`));
+
+        if (views.daily) {
+            const max = Math.max(1, ...views.daily.map((day) => day.views));
+            const chart = el('div', 'views-chart');
+            chart.setAttribute('role', 'img');
+            chart.setAttribute('aria-label', 'Просмотры за последние 14 дней');
+            views.daily.forEach((day) => {
+                const bar = el('span', 'views-bar');
+                bar.style.height = Math.max(4, Math.round((day.views / max) * 100)) + '%';
+                bar.title = `${day.date}: ${day.views}`;
+                chart.append(bar);
+            });
+            box.append(chart, el('span', 'views-caption', 'за 14 дней'));
+        }
+
+        return box;
+    };
+
+    const openUrl = (url) => (tg.openLink ? tg.openLink(url) : window.open(url, '_blank'));
+
+    const makeButton = (label, className, onClick) => {
+        const button = el('button', 'btn ' + className, label);
+        button.type = 'button';
+        button.addEventListener('click', onClick);
+        return button;
+    };
+
+    // Повтор и улучшение: запрос, затем перерисовка из свежего профиля
+    const runAction = async (project, action) => {
+        const response = await fetch(`/api/projects/${project.id}/${action}`, { method: 'POST', headers: authHeaders });
+        const result = await response.json().catch(() => ({}));
+
+        if (response.status === 429) throw new Error('Слишком много запросов. Попробуйте через минуту.');
+        if (!response.ok) throw new Error(result?.message || 'Ошибка сервера');
+
+        await loadProfile();
+    };
+
+    const confirmAction = (project, action, question) => {
+        tg.showConfirm(question, async (agreed) => {
+            if (!agreed) return;
+            try {
+                await runAction(project, action);
+            } catch (error) {
+                tg.showAlert('Ошибка: ' + error.message);
+                loadProfile();
+            }
+        });
+    };
+
+    const renderCard = (project) => {
+        const card = el('article', 'site-card');
+        const top = el('div', 'site-top');
+        top.append(el('h3', 'site-name', project.name), el('span', 'status status-' + project.status_color, project.status_label));
+        card.append(top, el('p', 'site-meta', `Вид сайта: ${project.visible_tier_label}`));
+
+        if (project.status === 'completed') card.append(renderViews(project.views));
+
+        if (project.url) {
+            const link = el('a', 'site-link', project.url);
+            link.href = project.url;
+            link.addEventListener('click', (event) => {
+                event.preventDefault();
+                openUrl(project.url);
+            });
+            card.append(link);
+        }
+
+        const actions = el('div', 'site-actions');
+        const can = project.actions;
+
+        if (can.can_open) actions.append(makeButton('Открыть', 'btn-primary', () => openUrl(project.url)));
+        if (can.can_retry) {
+            actions.append(makeButton('Повторить', 'btn-primary', () => confirmAction(project, 'regenerate', 'Повторить генерацию сайта?')));
+        }
+        if (can.can_regenerate) {
+            actions.append(makeButton(
+                `Перегенерировать (осталось ${project.regenerations.left})`,
+                'btn-secondary',
+                () => confirmAction(project, 'regenerate', `Перегенерировать сайт? Это займёт один из повторов, останется ${project.regenerations.left - 1}.`),
+            ));
+        }
+        if (can.can_upgrade) {
+            actions.append(makeButton(`Улучшить до «${can.upgrade_to_label}»`, 'btn-secondary', () => confirmAction(
+                project,
+                'upgrade',
+                `Улучшить сайт до уровня «${can.upgrade_to_label}»? Он будет создан заново по тем же данным и займёт один повтор.`,
+            )));
+        }
+
+        if (actions.children.length) card.append(actions);
+        if (can.upgrade_hint) card.append(el('p', 'site-hint', can.upgrade_hint));
+        if (project.status === 'pending' || project.status === 'generating') {
+            card.append(el('p', 'site-hint', 'Сайт появится здесь и придёт в чат, когда будет готов.'));
+        }
+
+        return card;
+    };
+
+    const renderProfile = (profile) => {
+        renderSummary(profile);
+        hasGenerating = profile.has_generating;
+
+        if (!profile.projects.length) {
+            siteList.replaceChildren(el('p', 'empty', 'Пока нет ни одного сайта. Создайте первый на вкладке «Создать сайт».'));
+            return;
+        }
+
+        siteList.replaceChildren(...profile.projects.map(renderCard));
+    };
+
+    function stopPolling() {
+        clearTimeout(pollTimer);
+        pollTimer = null;
+    }
+
+    // Опрос идёт только пока открыта вкладка профиля, окно видно и есть сайты в генерации
+    function schedulePoll() {
+        stopPolling();
+        if (activeTab !== 'profile' || document.hidden || !hasGenerating) return;
+        pollTimer = setTimeout(() => loadProfile(), POLL_INTERVAL_MS);
+    }
+
+    async function loadProfile() {
+        stopPolling();
+        try {
+            const response = await fetch('/api/profile', { headers: authHeaders });
+            if (!response.ok) throw new Error('bad status');
+            renderProfile(await response.json());
+            profileLoaded = true;
+        } catch (error) {
+            if (!profileLoaded) {
+                siteList.replaceChildren(el('p', 'empty', 'Не удалось загрузить профиль. Откройте вкладку ещё раз.'));
+            }
+        }
+        schedulePoll();
+    }
+
+    const switchTab = (name) => {
+        activeTab = name;
+        const isProfile = name === 'profile';
+
+        tabs.querySelectorAll('.tab').forEach((tab) => {
+            const active = tab.dataset.tab === name;
+            tab.classList.toggle('is-active', active);
+            tab.setAttribute('aria-selected', String(active));
+        });
+        createView.hidden = isProfile;
+        profileView.hidden = !isProfile;
+
+        if (isProfile) {
+            mainButton.hide();
+            loadProfile();
+        } else {
+            stopPolling();
+            mainButton.show();
+        }
+    };
+
+    tabs.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click', () => switchTab(tab.dataset.tab)));
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            stopPolling();
+        } else if (activeTab === 'profile') {
+            loadProfile();
+        }
+    });
+
+    tabs.hidden = false;
+
+    // Бот может открыть Mini App сразу на профиле: ?tab=profile
+    if (new URLSearchParams(window.location.search).get('tab') === 'profile') switchTab('profile');
+
     mainButton.onClick(handleSubmit);
 });

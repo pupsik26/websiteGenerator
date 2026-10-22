@@ -45,6 +45,20 @@ enum SiteTier: string
         return $this !== self::BASIC;
     }
 
+    /**
+     * Следующий уровень выше этого (null у высшего)
+     */
+    public function next(): ?self
+    {
+        foreach (self::cases() as $case) {
+            if ($case->rank() === $this->rank() + 1) {
+                return $case;
+            }
+        }
+
+        return null;
+    }
+
     public static function max(self $first, self $second): self
     {
         return $first->rank() >= $second->rank() ? $first : $second;

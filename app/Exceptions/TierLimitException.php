@@ -30,6 +30,11 @@ class TierLimitException extends RuntimeException
         return new self('Подписка закончилась. Продлите её, чтобы перегенерировать этот сайт.');
     }
 
+    public static function generationInProgress(): self
+    {
+        return new self('Сайт сейчас генерируется. Дождитесь завершения.');
+    }
+
     public function render(): JsonResponse
     {
         return response()->json(['success' => false, 'message' => $this->getMessage()], 422);

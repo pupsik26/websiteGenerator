@@ -129,6 +129,11 @@ readonly class ProjectService
 
         $project = DB::transaction(function () use ($project, $tier, $limit): Project {
             $locked = Project::whereKey($project->id)->lockForUpdate()->firstOrFail();
+
+            if (! $locked->status->isFinal()) {
+                throw TierLimitException::generationInProgress();
+            }
+
             $isFreeRetry = $locked->isFailed();
 
             if (! $isFreeRetry && $locked->regenerations_count >= $limit) {
