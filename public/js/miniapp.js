@@ -42,10 +42,12 @@ document.addEventListener('DOMContentLoaded', () => {
     // ---- Расширенные данные платных уровней ----
     const extra = document.getElementById('extraFields');
     const themeSelector = document.getElementById('themeSelector');
-    const priceRows = document.getElementById('priceRows');
+    const serviceRows = document.getElementById('serviceRows');
+    const addServiceButton = document.getElementById('addService');
+    const servicesHint = document.getElementById('servicesHint');
+    const servicesWarning = document.getElementById('servicesWarning');
+    const pricesLockHint = document.getElementById('pricesLockHint');
     const reviewRows = document.getElementById('reviewRows');
-    const priceEmpty = document.getElementById('priceEmpty');
-    const servicesField = form.querySelector('[name="services"]');
     const tierGroup = document.getElementById('tierGroup');
     const tierSelector = document.getElementById('tierSelector');
     const addReviewButton = document.getElementById('addReview');
@@ -107,52 +109,79 @@ document.addEventListener('DOMContentLoaded', () => {
 
     addReviewButton.addEventListener('click', addReviewRow);
 
-    // Услуги из поля: через запятую, точку с запятой или с новой строки
-    const parseServices = (text) => text.split(/[,;\n]+/).map((item) => item.trim()).filter((item) => item !== '');
-    const serviceKey = (name) => name.replace(/\s+/g, ' ').toLowerCase();
+    // ---- Единый редактор услуг: название и цена «от» в одной строке ----
+    const servicesLimit = () => settings?.max_services ?? 1;
 
-    // Введённые цены по ключу услуги: переживают правку списка услуг
-    const enteredPrices = new Map();
+    const pricesAllowed = () => Boolean(settings?.prices);
 
-    // Строка цены на каждую услугу из поля «услуги»; название только для чтения
-    const renderPriceRows = () => {
-        const limit = settings?.max_services ?? 4;
-        const seen = new Set();
-        const services = parseServices(servicesField.value).filter((name) => {
-            const key = serviceKey(name);
-            if (seen.has(key)) return false;
-            seen.add(key);
-            return true;
-        }).slice(0, limit);
+    // Строка редактора: название, цена «от» (заблокирована там, где её не даёт уровень) и удаление
+    const makeServiceRow = (title = '', price = '') => {
+        const row = el('div', 'row-item service-item');
 
-        priceEmpty.hidden = services.length > 0;
+        const titleInput = makeInput({ type: 'text', 'data-field': 'title', maxlength: '100', placeholder: 'Название услуги', 'aria-label': 'Название услуги' });
+        titleInput.value = title;
 
-        priceRows.replaceChildren(...services.map((name) => {
-            const row = el('div', 'price-row');
-            row.dataset.service = name;
+        const priceInput = makeInput({ type: 'number', 'data-field': 'price_from', min: '0', max: '10000000', inputmode: 'numeric', placeholder: 'Цена от, ₽', 'aria-label': 'Цена от, рублей' });
+        priceInput.value = price;
 
-            const input = makeInput({ type: 'number', 'data-field': 'price_from', min: '0', inputmode: 'numeric', placeholder: 'Цена от, ₽', 'aria-label': `Цена от для услуги ${name}` });
-            input.value = enteredPrices.get(serviceKey(name)) ?? '';
-            input.addEventListener('input', () => enteredPrices.set(serviceKey(name), input.value));
+        const remove = el('button', 'remove-row', '×');
+        remove.type = 'button';
+        remove.setAttribute('aria-label', 'Удалить услугу');
+        remove.addEventListener('click', () => {
+            row.remove();
+            refreshServices();
+        });
 
-            row.append(el('span', 'price-service', name), input);
-            return row;
-        }));
+        row.append(titleInput, priceInput, remove);
+        return row;
     };
 
-    // Подпись и подсказка про число услуг на выбранном уровне
-    const renderServicesHint = () => {
-        const limit = settings?.max_services ?? 4;
-        document.getElementById('servicesLabel').textContent = limit > 4 ? `До ${limit} ключевых услуг` : `${limit} ключевые услуги`;
-        document.getElementById('servicesHint').textContent = `Не больше ${limit} услуг на этом уровне. Сейчас указано: ${parseServices(servicesField.value).length}.`;
+    const addServiceRow = () => {
+        if (serviceRows.children.length >= servicesLimit()) return;
+        const row = makeServiceRow();
+        serviceRows.append(row);
+        refreshServices();
+        row.querySelector('[data-field="title"]').focus();
     };
 
-    renderServicesHint();
+    // Состояние редактора: блокировка цены, лимит, предупреждение о лишних строках, подсказки
+    function refreshServices() {
+        const rows = Array.from(serviceRows.children);
+        const limit = servicesLimit();
+        const priceOn = pricesAllowed();
 
-    servicesField.addEventListener('input', () => {
-        renderServicesHint();
-        renderPriceRows();
-    });
+        rows.forEach((row, index) => {
+            const price = row.querySelector('[data-field="price_from"]');
+            price.disabled = !priceOn;
+            price.placeholder = priceOn ? 'Цена от, ₽' : 'со среднего уровня';
+            row.querySelector('.remove-row').hidden = rows.length <= 1;
+            row.classList.toggle('is-over', index >= limit);
+        });
+
+        const over = rows.length - limit;
+        servicesWarning.hidden = over <= 0;
+        servicesWarning.textContent = over > 0
+            ? `Услуг больше, чем разрешено на этом уровне (${limit}). Удалите лишние (${over}) или выберите уровень выше, иначе заявку не отправить.`
+            : '';
+
+        const atLimit = rows.length >= limit;
+        addServiceButton.disabled = atLimit;
+
+        const tiers = settings?.services_tiers ?? [];
+        const next = tiers.find((tier) => tier.max_services > limit);
+        let hint = `Услуг: ${rows.length} из ${limit}.`;
+        if (atLimit && next) {
+            hint += ` Ещё ${next.max_services - limit} на уровне «${next.label}».`;
+        }
+        servicesHint.textContent = hint;
+
+        document.getElementById('servicesLabel').textContent = limit > 1 ? `Ваши услуги (до ${limit})` : 'Ваша услуга';
+        pricesLockHint.hidden = priceOn || !settings;
+    }
+
+    addServiceButton.addEventListener('click', addServiceRow);
+    serviceRows.append(makeServiceRow());
+    refreshServices();
 
     // Темы по уровню; для сложного уровня добавляется «ИИ подберёт»
     const renderThemes = (themes, withAi) => {
@@ -193,12 +222,10 @@ document.addEventListener('DOMContentLoaded', () => {
         settings = loaded;
 
         renderThemes(loaded.themes, loaded.ai_theme);
-        renderServicesHint();
-        renderPriceRows();
+        refreshServices();
 
         const features = {
             experience: loaded.experience,
-            prices: loaded.prices,
             reviews: loaded.reviews,
             coverage: loaded.coverage,
             photos: loaded.photos,
@@ -252,7 +279,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     loadSettings();
 
-    // Строки цен и отзывов уходят как prices[0][service]; полностью пустые строки пропускаются
+    // Строки отзывов уходят как reviews[0][author]; полностью пустые строки пропускаются
     const collectRows = (container, prefix, fieldNames, body) => {
         let index = 0;
         container.querySelectorAll('.row-item').forEach((row) => {
@@ -276,10 +303,24 @@ document.addEventListener('DOMContentLoaded', () => {
         return null;
     };
 
+    // Заполненные строки услуг; полностью пустые пропускаются, цена без названия остаётся строкой с пустым названием
+    const readServices = () => Array.from(serviceRows.children)
+        .map((row) => ({
+            title: row.querySelector('[data-field="title"]').value.trim(),
+            price: row.querySelector('[data-field="price_from"]').value.trim(),
+        }))
+        .filter((service) => service.title !== '' || (pricesAllowed() && service.price !== ''));
+
     const buildBody = (data) => {
         const body = new FormData();
         Object.entries(data).forEach(([key, value]) => {
             if (value !== null && value !== '') body.append(key, value);
+        });
+
+        // Услуги уходят как services[0][title] и services[0][price_from]; цена — только там, где её даёт уровень
+        readServices().forEach((service, index) => {
+            body.append(`services[${index}][title]`, service.title);
+            if (pricesAllowed() && service.price !== '') body.append(`services[${index}][price_from]`, service.price);
         });
 
         if (!settings) return body;
@@ -289,16 +330,6 @@ document.addEventListener('DOMContentLoaded', () => {
             if (years !== '') body.append('experience_years', years);
         }
         if (!tierGroup.hidden) body.append('tier', settings.tier);
-        if (settings.prices) {
-            let index = 0;
-            priceRows.querySelectorAll('.price-row').forEach((row) => {
-                const price = row.querySelector('[data-field="price_from"]').value.trim();
-                if (price === '') return;
-                body.append(`prices[${index}][service]`, row.dataset.service);
-                body.append(`prices[${index}][price_from]`, price);
-                index++;
-            });
-        }
         if (settings.reviews) collectRows(reviewRows, 'reviews', ['author', 'text'], body);
         if (settings.coverage) {
             ['work_schedule', 'service_area'].forEach((name) => {
@@ -328,7 +359,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const data = {
             name: getVal('name'),
             niche: getVal('niche'),
-            services: getVal('services'),
             phone: getVal('phone'),
             city: getVal('city'),
             portfolio_link: getVal('portfolio_link') || null,
@@ -336,14 +366,18 @@ document.addEventListener('DOMContentLoaded', () => {
             theme_preference: getVal('theme_preference') || 'midnight',
         };
 
-        if (!data.name || !data.niche || !data.services || !data.phone || !data.city) {
+        if (!data.name || !data.niche || !data.phone || !data.city) {
             tg.showAlert('Пожалуйста, заполните все обязательные поля');
             return;
         }
 
-        const servicesLimit = settings?.max_services ?? 4;
-        if (parseServices(data.services).length > servicesLimit) {
-            tg.showAlert(`На выбранном уровне можно указать не больше ${servicesLimit} услуг через запятую`);
+        const services = readServices();
+        if (services.length === 0 || services.some((service) => service.title === '')) {
+            tg.showAlert('Укажите название для каждой услуги (минимум одна)');
+            return;
+        }
+        if (services.length > servicesLimit()) {
+            tg.showAlert(`На выбранном уровне можно указать не больше ${servicesLimit()} услуг. Удалите лишние или выберите уровень выше.`);
             return;
         }
 

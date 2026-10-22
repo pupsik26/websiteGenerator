@@ -40,10 +40,14 @@
         <input type="text" name="niche" maxlength="150" placeholder="Ремонт стиральных машин" required>
     </div>
 
-    <div class="form-group">
-        <label><span id="servicesLabel">4 ключевые услуги</span> (через запятую) *</label>
-        <textarea name="services" rows="3" placeholder="Замена подшипника, устранение течи, чистка фильтра, установка" required></textarea>
+    {{-- Единый редактор услуг: название и цена «от» (цена — со среднего уровня). Строки строит miniapp.js --}}
+    <div class="form-group" id="servicesGroup">
+        <label><span id="servicesLabel">Ваши услуги</span> *</label>
+        <div class="rows" id="serviceRows"></div>
+        <button type="button" class="add-row" id="addService">+ Добавить услугу</button>
         <p class="field-hint" id="servicesHint"></p>
+        <p class="field-hint" id="pricesLockHint" hidden>Цену «от» можно указать со среднего уровня: это платная возможность.</p>
+        <p class="field-warning" id="servicesWarning" role="alert" hidden></p>
     </div>
 
     <div class="form-group">
@@ -92,13 +96,6 @@
         <div class="form-group" data-feature="experience" hidden>
             <label>Стаж, лет</label>
             <input type="number" name="experience_years" min="0" max="60" inputmode="numeric" placeholder="10">
-        </div>
-
-        <div class="form-group" data-feature="prices" hidden>
-            <label>Цены «от …»</label>
-            <p class="field-hint">Услуги берутся из поля выше. Укажите цену там, где хотите её показать.</p>
-            <div class="rows" id="priceRows"></div>
-            <p class="field-hint" id="priceEmpty">Сначала укажите услуги через запятую.</p>
         </div>
 
         <div class="form-group" data-feature="reviews" hidden>

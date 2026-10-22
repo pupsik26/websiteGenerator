@@ -43,11 +43,17 @@ class SiteTemplatesTest extends TestCase
             'tier' => SiteTier::PREMIUM,
             'raw_data' => [
                 'name_niche' => 'Иван, ремонт',
-                'services' => 'Плитка',
+                'services' => [
+                    ['title' => 'Укладка плитки', 'price_from' => 1500],
+                    ['title' => 'Услуга 2', 'price_from' => null],
+                    ['title' => 'Услуга 3', 'price_from' => null],
+                    ['title' => 'Услуга 4', 'price_from' => null],
+                    ['title' => 'Услуга 5', 'price_from' => 5000],
+                    ['title' => 'Услуга 6', 'price_from' => null],
+                ],
                 'phone' => '+7 (999) 123-45-67',
                 'city' => 'Москва',
                 'experience_years' => 12,
-                'prices' => [['service' => 'Укладка плитки', 'price_from' => 1500]],
                 'reviews' => [['author' => 'Анна Петрова', 'text' => 'Сделали аккуратно и в срок']],
                 'work_schedule' => 'Пн-Сб 9:00-20:00',
                 'service_area' => 'Москва и область',
@@ -103,8 +109,8 @@ class SiteTemplatesTest extends TestCase
         $this->get('/site/ivan-test')
             ->assertOk()
             ->assertSee('Ремонт без хлопот')
-            ->assertSee('Услуга 4')
-            ->assertDontSee('Услуга 5')
+            ->assertSee('Услуга 1')
+            ->assertDontSee('Услуга 2')
             ->assertSee('за 1 минуту')
             ->assertDontSee('Укладка плитки')
             ->assertDontSee('Анна Петрова')
@@ -173,6 +179,46 @@ class SiteTemplatesTest extends TestCase
             ->assertSee('gallery-columns', false);
     }
 
+    public function test_prices_block_is_built_from_service_rows_within_visible_tier_limit(): void
+    {
+        $user = $this->user();
+        $this->project($user);
+
+        config(['billing.test_tier' => 'premium']);
+        $this->get('/site/ivan-test')->assertSee('class="price-', false)->assertSee('Укладка плитки')->assertSee('Услуга 5');
+
+        // Видимый уровень понижен до среднего: 4 услуги, цена пятой строки на сайт не попадает
+        config(['billing.test_tier' => 'standard']);
+        $project = Project::firstOrFail();
+        $this->assertSame([['service' => 'Укладка плитки', 'price_from' => 1500]], $project->prices());
+        $this->get('/site/ivan-test')->assertSee('Укладка плитки')->assertDontSee('5 000');
+    }
+
+    public function test_legacy_project_with_services_string_and_separate_prices_renders_prices(): void
+    {
+        config(['billing.test_tier' => 'premium']);
+        $this->project(null, ['raw_data' => [
+            'name_niche' => 'Иван, ремонт',
+            'services' => 'Плитка, Обои',
+            'phone' => '+7 (999) 123-45-67',
+            'city' => 'Москва',
+            'prices' => [['service' => 'обои', 'price_from' => 400], ['service' => 'Лишняя', 'price_from' => 1]],
+        ]]);
+
+        $this->get('/site/ivan-test')->assertOk()->assertSee('Обои')->assertSee('class="prices', false)->assertSee('400');
+    }
+
+    public function test_prices_block_is_hidden_when_no_service_has_price(): void
+    {
+        config(['billing.test_tier' => 'premium']);
+        $this->project(null, ['raw_data' => [
+            'name' => 'Иван', 'niche' => 'ремонт', 'phone' => '+7', 'city' => 'Москва',
+            'services' => [['title' => 'Плитка', 'price_from' => null]],
+        ]]);
+
+        $this->get('/site/ivan-test')->assertOk()->assertDontSee('class="prices', false);
+    }
+
     public function test_hero_panel_variant_shows_experience_and_city(): void
     {
         config(['billing.test_tier' => 'premium']);
@@ -188,7 +234,8 @@ class SiteTemplatesTest extends TestCase
         config(['billing.test_tier' => 'premium']);
         $project = $this->project();
         $rawData = $project->raw_data;
-        unset($rawData['prices'], $rawData['reviews'], $rawData['work_schedule'], $rawData['service_area']);
+        $rawData['services'] = array_map(fn (array $row) => ['title' => $row['title'], 'price_from' => null], $rawData['services']);
+        unset($rawData['reviews'], $rawData['work_schedule'], $rawData['service_area']);
         $content = $project->ai_content;
         unset($content['process'], $content['faq']);
         $project->update(['raw_data' => $rawData, 'ai_content' => $content, 'photos' => null]);

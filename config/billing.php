@@ -29,6 +29,7 @@ return [
     |  - max_photos: всего фото; одно из них фото мастера, остальные фото работ (6 из 7);
     |  - ai_model: модель по провайдеру ИИ (services.ai.provider);
     |  - ai_timeout: таймаут запроса к ИИ, секунды (с IAM-токеном должен укладываться в таймаут GenerateSiteJob, 120 с);
+    |  - max_services: сколько строк услуг можно ввести (и показать на сайте) на уровне; минимум всегда 1;
     |  - blocks: платные блоки (hero, services, about, contacts доступны всегда);
     |  - variants: несколько вариантов вёрстки блоков, порядок и варианты подбирает ИИ;
     |  - seo: SEO-мета (title, description) от ИИ.
@@ -47,7 +48,7 @@ return [
             'themes' => ['midnight', 'mono', 'ocean'],
             'ai_theme' => false,
             'max_photos' => 0,
-            'max_services' => 4,
+            'max_services' => 1,
             'variants' => false,
             'seo' => false,
             'blocks' => ['prices' => false, 'reviews' => false, 'process' => false, 'faq' => false, 'gallery' => false, 'coverage' => false],

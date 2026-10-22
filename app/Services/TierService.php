@@ -34,7 +34,7 @@ class TierService
             themes: array_values((array) ($config['themes'] ?? [])),
             aiTheme: (bool) ($config['ai_theme'] ?? false),
             maxPhotos: (int) ($config['max_photos'] ?? 0),
-            maxServices: (int) ($config['max_services'] ?? 4),
+            maxServices: max(1, (int) ($config['max_services'] ?? 4)),
             variants: (bool) ($config['variants'] ?? false),
             seo: (bool) ($config['seo'] ?? false),
             blocks: array_map('boolval', (array) ($config['blocks'] ?? [])),
