@@ -19,7 +19,8 @@ RUN apt-get update && apt-get install -y \
     pkg-config \
     && rm -rf /var/lib/apt/lists/*
 
-RUN docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd
+# gd с JPEG и WebP: PhotoService пережимает загруженные фото в JPEG и читает WebP
+RUN docker-php-ext-configure gd --with-jpeg --with-webp \n    && docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd
 
 # Лимиты загрузки фото (до 7 файлов по 8 МБ)
 COPY docker/php/uploads.ini /usr/local/etc/php/conf.d/uploads.ini

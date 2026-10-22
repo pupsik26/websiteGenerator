@@ -29,7 +29,7 @@ class PhotoService
      */
     public function storeProjectPhotos(int $userId, ?UploadedFile $master, array $works): array
     {
-        if (($master !== null || $works !== []) && ! extension_loaded('gd')) {
+        if (($master !== null || $works !== []) && (! extension_loaded('gd') || ! function_exists('imagejpeg'))) {
             throw PhotoProcessingException::gdMissing();
         }
 
