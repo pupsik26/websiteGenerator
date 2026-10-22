@@ -110,12 +110,93 @@ class TelegramService
     }
 
     /**
+     * Ссылка на счёт в Stars. subscription_period = 2592000 (30 дней) — единственное значение, которое принимает Telegram.
+     *
+     * @param  array<string, mixed>  $params
+     *
+     * @throws TelegramDeliveryException
+     */
+    public function createInvoiceLink(array $params): string
+    {
+        return $this->call(fn () => $this->telegram->createInvoiceLink($params));
+    }
+
+    /**
+     * Ответ на pre_checkout_query: Telegram ждёт его не дольше 10 секунд.
+     *
+     * @throws TelegramDeliveryException
+     */
+    public function answerPreCheckoutQuery(string $queryId, bool $ok, ?string $errorMessage = null): void
+    {
+        $params = ['pre_checkout_query_id' => $queryId, 'ok' => $ok];
+
+        if (! $ok) {
+            $params['error_message'] = $errorMessage ?? 'Оплата сейчас недоступна. Попробуйте позже.';
+        }
+
+        $this->call(fn () => $this->telegram->answerPreCheckoutQuery($params));
+    }
+
+    /**
+     * Отменить автопродление подписки на Stars (подписка действует до конца оплаченного периода).
+     *
+     * @throws TelegramDeliveryException
+     */
+    public function cancelStarSubscription(int $telegramUserId, string $chargeId): void
+    {
+        $this->call(fn () => $this->telegram->post('editUserStarSubscription', [
+            'user_id' => $telegramUserId,
+            'telegram_payment_charge_id' => $chargeId,
+            'is_canceled' => true,
+        ]));
+    }
+
+    /**
+     * @throws TelegramDeliveryException — повторы делает SendTelegramMessageJob
+     */
+    public function sendPaymentSucceededMessage(int $chatId, string $tierLabel, string $until): void
+    {
+        $this->send([
+            'chat_id' => $chatId,
+            'text' => "✅ Оплата прошла!\n\nУровень «{$tierLabel}» активен до {$until}. Новые возможности уже доступны в профиле.",
+        ]);
+    }
+
+    /**
+     * @throws TelegramDeliveryException — повторы делает SendTelegramMessageJob
+     */
+    public function sendSubscriptionExpiredMessage(int $chatId, string $tierLabel): void
+    {
+        $this->send([
+            'chat_id' => $chatId,
+            'text' => "⌛ Подписка «{$tierLabel}» закончилась.\n\nВаши сайты показываются в простом виде. Оформите подписку снова в профиле, и сайты сразу вернутся к прежнему виду.",
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $params
+     *
      * @throws TelegramDeliveryException
      */
     private function send(array $params): void
     {
+        $this->call(fn () => $this->telegram->sendMessage($params));
+    }
+
+    /**
+     * Вызов Telegram API: любая ошибка превращается в TelegramDeliveryException без токена бота.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T
+     *
+     * @throws TelegramDeliveryException
+     */
+    private function call(callable $callback): mixed
+    {
         try {
-            $this->telegram->sendMessage($params);
+            return $callback();
         } catch (Throwable $e) {
             throw new TelegramDeliveryException(self::maskToken($e->getMessage()), (int) $e->getCode());
         }

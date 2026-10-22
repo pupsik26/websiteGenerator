@@ -22,6 +22,8 @@ class Subscription extends Model
 
     public const string PROVIDER_MANUAL = 'manual';
 
+    public const string PROVIDER_STARS = 'stars';
+
     protected $fillable = [
         'user_id',
         'tier',
