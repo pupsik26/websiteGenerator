@@ -159,6 +159,17 @@ class PremiumBlocksTest extends TestCase
         $this->assertContains('gallery-a', $this->sectionKeys(Project::findOrFail($project->id)));
     }
 
+    public function test_premium_gallery_is_always_carousel_even_if_ai_chose_another_variant(): void
+    {
+        $project = $this->project(overrides: ['layout' => ['hero-a', 'services-a', 'about-a', 'gallery-a', 'contacts-a']]);
+
+        config(['billing.test_tier' => 'premium']);
+        $this->assertContains('gallery-c', $this->sectionKeys(Project::findOrFail($project->id)));
+
+        config(['billing.test_tier' => 'standard']);
+        $this->assertContains('gallery-a', $this->sectionKeys(Project::findOrFail($project->id)));
+    }
+
     public function test_premium_variants_are_not_available_on_standard_settings(): void
     {
         $tiers = app(TierService::class);

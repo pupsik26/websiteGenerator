@@ -174,6 +174,11 @@ class Project extends Model
             $sections[$block->value] = ['name' => $block->value, 'variant' => SiteBlock::DEFAULT_VARIANT];
         }
 
+        // На сложном уровне галерея всегда карусель, независимо от выбора ИИ
+        if (isset($sections[SiteBlock::GALLERY->value]) && $settings->premiumVariants) {
+            $sections[SiteBlock::GALLERY->value]['variant'] = 'c';
+        }
+
         // Форма заявки ставится системой прямо перед контактами
         if ($settings->allowsBlock(SiteBlock::LEAD)) {
             $sections[SiteBlock::LEAD->value] = ['name' => SiteBlock::LEAD->value, 'variant' => SiteBlock::DEFAULT_VARIANT];
