@@ -6,6 +6,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -19,6 +20,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'telegram.webhook' => VerifyTelegramWebhook::class,
             'telegram.initdata' => ValidateTelegramInitData::class,
         ]);
+
+        // initData проверяем раньше лимитов и привязки моделей: лимит считается по ID из initData,
+        // а неподписанный запрос получает 401, не узнав, существует ли проект
+        $middleware->prependToPriorityList(before: ThrottleRequests::class, prepend: ValidateTelegramInitData::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

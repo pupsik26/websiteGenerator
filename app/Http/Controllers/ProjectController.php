@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\DTO\ProjectData;
+use App\Http\Requests\ProjectActionRequest;
 use App\Http\Requests\StoreProjectRequest;
+use App\Models\Project;
+use App\Services\ProfileService;
 use App\Services\ProjectService;
 use App\Services\TelegramService;
 use App\Services\UserService;
@@ -14,6 +17,7 @@ class ProjectController extends Controller
     public function __construct(
         private readonly ProjectService $projectService,
         private readonly UserService $userService,
+        private readonly ProfileService $profileService,
     ) {}
 
     public function store(StoreProjectRequest $request): JsonResponse
@@ -44,5 +48,25 @@ class ProjectController extends Controller
             'project_id' => $project->id,
             'slug' => $project->slug,
         ]);
+    }
+
+    /**
+     * Повтор генерации (упавшей бесплатно, готовой — в счёт лимита повторов)
+     */
+    public function regenerate(ProjectActionRequest $request, Project $project): JsonResponse
+    {
+        $project = $this->projectService->regenerate($project);
+
+        return response()->json(['success' => true, 'project' => $this->profileService->card($project)]);
+    }
+
+    /**
+     * Улучшение сайта до текущего (более высокого) уровня пользователя
+     */
+    public function upgrade(ProjectActionRequest $request, Project $project): JsonResponse
+    {
+        $project = $this->projectService->upgrade($project);
+
+        return response()->json(['success' => true, 'project' => $this->profileService->card($project)]);
     }
 }
