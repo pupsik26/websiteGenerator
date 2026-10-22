@@ -42,10 +42,6 @@ return [
 
     'telegram' => [
         'bot_token' => env('TELEGRAM_BOT_TOKEN'),
-        // Отображаемое имя бота для текстов на сайтах
-        'bot_name' => env('TELEGRAM_BOT_NAME', 'Веб-сайт-генератор'),
-        // Username бота без @ (5-32 символа, латиница, цифры, _, оканчивается на bot) — для ссылок t.me
-        'bot_username' => env('TELEGRAM_BOT_USERNAME', 'website_generator_bot'),
         'webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET'),
         // Личный чат владельца для алертов об упавших задачах. Пусто — алерты отключены.
         'admin_chat_id' => env('TELEGRAM_ADMIN_CHAT_ID'),

@@ -16,7 +16,6 @@ class User extends Authenticatable
         'name',
         'telegram_id',
         'username',
-        'source',
         'first_name',
         'last_name',
         'email',

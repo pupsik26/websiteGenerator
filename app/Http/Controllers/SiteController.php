@@ -3,23 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Models\Project;
-use App\Services\AnalyticsService;
-use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 class SiteController extends Controller
 {
-    public function __construct(private readonly AnalyticsService $analytics) {}
-
-    public function show(Request $request, string $slug): Response
+    public function show(string $slug): Response
     {
         $project = Project::where('slug', $slug)->firstOrFail();
 
         if ($project->isCompleted()) {
-            if ($request->isMethod('GET')) {
-                $this->analytics->recordView($project, $request->userAgent());
-            }
-
             return response()->view('site.show', compact('project'));
         }
 

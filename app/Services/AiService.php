@@ -6,7 +6,6 @@ use App\Ai\Contracts\AiProviderInterface;
 use App\Ai\Exceptions\AiGenerationException;
 use App\Ai\Prompts\LandingPromptBuilder;
 use App\DTO\ProjectData;
-use App\Enums\SiteIcon;
 
 /**
  * Один запрос к ИИ + разбор и проверка ответа.
@@ -20,7 +19,7 @@ class AiService
 
     private const array ABOUT_FIELDS = ['title', 'text'];
 
-    private const array SERVICE_FIELDS = ['title', 'description'];
+    private const array SERVICE_FIELDS = ['title', 'description', 'icon'];
 
     public function __construct(
         private readonly AiProviderInterface $aiProvider,
@@ -59,8 +58,7 @@ class AiService
     /**
      * Проверяет структуру и типы: каждое текстовое поле должно быть непустой строкой,
      * иначе шаблон сайта упадёт с 500 при выводе массива через {{ }}.
-     * Возвращает только известные поля. Ключ иконки услуги сводится к списку SiteIcon: неизвестный или пустой
-     * ключ заменяется иконкой по умолчанию.
+     * Возвращает только известные поля.
      */
     private function validateStructure(array $data): array
     {
@@ -73,9 +71,7 @@ class AiService
 
         $services = [];
         foreach ($data['services'] as $index => $service) {
-            $item = $this->requireStrings($service, self::SERVICE_FIELDS, "services[{$index}]");
-            $item['icon'] = SiteIcon::fromServiceKey(is_string($service['icon'] ?? null) ? $service['icon'] : '')->value;
-            $services[] = $item;
+            $services[] = $this->requireStrings($service, self::SERVICE_FIELDS, "services[{$index}]");
         }
 
         return [

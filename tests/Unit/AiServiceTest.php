@@ -6,7 +6,6 @@ use App\Ai\Contracts\AiProviderInterface;
 use App\Ai\Exceptions\AiGenerationException;
 use App\Ai\Prompts\LandingPromptBuilder;
 use App\DTO\ProjectData;
-use App\Enums\SiteIcon;
 use App\Services\AiService;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -47,8 +46,8 @@ class AiServiceTest extends TestCase
         return [
             'hero' => ['headline' => 'Ремонт без нервов', 'subheadline' => 'Сроки в договоре', 'cta_button' => 'Позвонить'],
             'services' => [
-                ['title' => 'Плитка', 'description' => 'Ровно', 'icon' => 'wrench'],
-                ['title' => 'Обои', 'description' => 'Чисто', 'icon' => 'paintbrush'],
+                ['title' => 'Плитка', 'description' => 'Ровно', 'icon' => '🧱'],
+                ['title' => 'Обои', 'description' => 'Чисто', 'icon' => '🖼'],
             ],
             'about' => ['title' => 'Обо мне', 'text' => '10 лет опыта.'],
         ];
@@ -81,59 +80,6 @@ class AiServiceTest extends TestCase
 
         $this->assertArrayNotHasKey('evil', $result['hero']);
         $this->assertCount(LandingPromptBuilder::SERVICES_COUNT, $result['services']);
-    }
-
-    public function test_keeps_known_icon_key(): void
-    {
-        $result = $this->service(json_encode($this->validContent()))->generateLandingContent($this->projectData());
-
-        $this->assertSame(['wrench', 'paintbrush'], array_column($result['services'], 'icon'));
-    }
-
-    public static function unknownIcons(): array
-    {
-        return [
-            'эмодзи' => ['🧱'],
-            'неизвестный ключ' => ['nonexistent-icon'],
-            'служебная иконка' => ['phone'],
-            'пустая строка' => [''],
-            'не строка' => [['x']],
-            'нет поля' => [null],
-        ];
-    }
-
-    #[DataProvider('unknownIcons')]
-    public function test_unknown_icon_is_replaced_with_default(mixed $icon): void
-    {
-        $content = $this->validContent();
-        $content['services'][0]['icon'] = $icon;
-        if ($icon === null) {
-            unset($content['services'][0]['icon']);
-        }
-
-        $result = $this->service(json_encode($content))->generateLandingContent($this->projectData());
-
-        $this->assertSame(SiteIcon::default()->value, $result['services'][0]['icon']);
-    }
-
-    public function test_icon_key_is_case_insensitive(): void
-    {
-        $content = $this->validContent();
-        $content['services'][0]['icon'] = ' Hammer ';
-
-        $result = $this->service(json_encode($content))->generateLandingContent($this->projectData());
-
-        $this->assertSame('hammer', $result['services'][0]['icon']);
-    }
-
-    public function test_prompt_lists_icon_keys_instead_of_emoji(): void
-    {
-        $prompt = (new LandingPromptBuilder)->buildForLanding($this->projectData());
-
-        foreach (SiteIcon::serviceKeys() as $key) {
-            $this->assertStringContainsString($key, $prompt);
-        }
-        $this->assertStringNotContainsString('эмодзи (один символ)', $prompt);
     }
 
     public static function brokenResponses(): array
