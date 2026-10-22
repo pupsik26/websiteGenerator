@@ -6,6 +6,8 @@ use App\Ai\Contracts\AiProviderInterface;
 use App\Ai\Providers\QwenProvider;
 use App\Ai\Providers\YandexGptProvider;
 use App\Http\Middleware\ValidateTelegramInitData;
+use App\Services\Payments\PaymentProviderInterface;
+use App\Services\Payments\StarsPaymentProvider;
 use App\Services\TelegramInitDataService;
 use App\Services\TelegramService;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -36,6 +38,13 @@ class AppServiceProvider extends ServiceProvider
                     keyFilePath: (string) config('services.yandex.key_file_path'),
                     folderId: (string) config('services.yandex.folder_id'),
                 ),
+            };
+        });
+
+        // Провайдер оплаты выбирается в .env: BILLING_PROVIDER=stars (позже yookassa)
+        $this->app->bind(PaymentProviderInterface::class, function ($app) {
+            return match (config('billing.provider', 'stars')) {
+                default => new StarsPaymentProvider($app->make(TelegramService::class)),
             };
         });
 
@@ -78,6 +87,17 @@ class AppServiceProvider extends ServiceProvider
             return [
                 Limit::perMinute(5)->by($key),
                 Limit::perDay(30)->by($key),
+            ];
+        });
+
+        // Счёт создаёт запрос к Telegram API, поэтому лимит по пользователю
+        RateLimiter::for('billing-invoice', function (Request $request) {
+            $telegramUserId = $request->attributes->get(ValidateTelegramInitData::ATTRIBUTE)['id'] ?? null;
+            $key = $telegramUserId ? 'tg:'.$telegramUserId : 'ip:'.$request->ip();
+
+            return [
+                Limit::perMinute(5)->by($key),
+                Limit::perDay(50)->by($key),
             ];
         });
 

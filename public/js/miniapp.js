@@ -312,6 +312,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let pollTimer = null;
     let profileLoaded = false;
     let hasGenerating = false;
+    let currentTier = null;
 
     const authHeaders = { 'Accept': 'application/json', 'X-Telegram-Init-Data': tg.initData };
 
@@ -339,6 +340,17 @@ document.addEventListener('DOMContentLoaded', () => {
                 ? `Подписка закончилась ${formatDate(sub.ends_at)}, уровень ещё действует в льготный период`
                 : `Подписка действует до ${formatDate(sub.ends_at)}`;
             lines.push(el('p', 'summary-line', text));
+        }
+
+        const options = profile.billing?.payments_enabled ? profile.billing.options : [];
+
+        if (options.length) {
+            const buy = el('div', 'summary-buy');
+            options.forEach((option) => {
+                const label = option.is_upgrade ? 'Улучшить до' : 'Купить';
+                buy.append(makeButton(`${label} «${option.label}» · ${option.price} ⭐ в месяц`, 'btn-primary', () => buyTier(option)));
+            });
+            lines.push(buy);
         }
 
         profileSummary.replaceChildren(head, ...lines);
@@ -372,6 +384,55 @@ document.addEventListener('DOMContentLoaded', () => {
         button.type = 'button';
         button.addEventListener('click', onClick);
         return button;
+    };
+
+    const TIER_RANK = { basic: 0, standard: 1, premium: 2 };
+    let isPaying = false;
+
+    // После оплаты подписку выдаёт вебхук, он может прийти не сразу: опрашиваем профиль до появления уровня
+    const waitForTier = async (tier) => {
+        for (let attempt = 0; attempt < 15; attempt++) {
+            await loadProfile();
+            if (currentTier !== null && TIER_RANK[currentTier] >= TIER_RANK[tier]) return true;
+            await new Promise((resolve) => setTimeout(resolve, 2000));
+        }
+        return false;
+    };
+
+    // Покупка уровня: счёт с сервера, оплата в Telegram, затем обновление профиля
+    const buyTier = async (option) => {
+        if (isPaying) return;
+        isPaying = true;
+
+        try {
+            const response = await fetch('/api/billing/invoice', {
+                method: 'POST',
+                headers: { ...authHeaders, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ tier: option.tier }),
+            });
+            const result = await response.json().catch(() => ({}));
+
+            if (response.status === 429) throw new Error('Слишком много запросов. Попробуйте через минуту.');
+            if (!response.ok) throw new Error(result?.message || 'Не удалось создать счёт');
+
+            tg.openInvoice(result.invoice_url, async (status) => {
+                try {
+                    if (status === 'paid' || status === 'pending') {
+                        const applied = await waitForTier(option.tier);
+                        tg.showAlert(applied
+                            ? `Оплата прошла. Уровень «${option.label}» подключён.`
+                            : 'Оплата прошла, уровень подключится в течение минуты. Обновите профиль чуть позже.');
+                    } else if (status === 'failed') {
+                        tg.showAlert('Оплата не прошла. Попробуйте ещё раз.');
+                    }
+                } finally {
+                    isPaying = false;
+                }
+            });
+        } catch (error) {
+            isPaying = false;
+            tg.showAlert('Ошибка: ' + error.message);
+        }
     };
 
     // Повтор и улучшение: запрос, затем перерисовка из свежего профиля
@@ -448,6 +509,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const renderProfile = (profile) => {
         renderSummary(profile);
+        currentTier = profile.tier;
         hasGenerating = profile.has_generating;
 
         if (!profile.projects.length) {

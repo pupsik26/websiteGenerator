@@ -32,7 +32,8 @@ Artisan::command('telegram:set-webhook', function (Api $telegram) {
     $telegram->setWebhook([
         'url' => $url,
         'secret_token' => $secret,
-        'allowed_updates' => ['message'],
+        // message — /start и successful_payment, pre_checkout_query — подтверждение оплаты Stars
+        'allowed_updates' => ['message', 'pre_checkout_query'],
     ]);
 
     $this->info("Вебхук установлен: {$url}");
@@ -112,5 +113,11 @@ Artisan::command('ngrok:sync {--api= : Адрес API агента ngrok, по �
 // Ежедневная сводка владельцу. Нужен запущенный `php artisan schedule:work` (сервис scheduler в docker-compose.prod.yml)
 Schedule::command('stats:daily-report')
     ->dailyAt((string) config('stats.daily_report_time'))
+    ->timezone((string) config('stats.timezone'))
+    ->withoutOverlapping();
+
+// Ежедневно переводит подписки, у которых закончился льготный период, в статус expired
+Schedule::command('subscriptions:expire')
+    ->dailyAt('03:00')
     ->timezone((string) config('stats.timezone'))
     ->withoutOverlapping();

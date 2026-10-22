@@ -24,6 +24,10 @@ class SendTelegramMessageJob implements ShouldQueue
 
     public const string GENERATION_FAILED = 'generation_failed';
 
+    public const string PAYMENT_SUCCEEDED = 'payment_succeeded';
+
+    public const string SUBSCRIPTION_EXPIRED = 'subscription_expired';
+
     public int $tries = 5;
 
     public int $timeout = 30;
@@ -36,6 +40,8 @@ class SendTelegramMessageJob implements ShouldQueue
         public string $type,
         public ?string $slug = null,
         public ?string $siteUrl = null,
+        public ?string $tierLabel = null,
+        public ?string $until = null,
     ) {}
 
     public function handle(TelegramService $telegram): void
@@ -43,6 +49,8 @@ class SendTelegramMessageJob implements ShouldQueue
         match ($this->type) {
             self::SITE_READY => $telegram->sendSiteReadyMessage($this->chatId, (string) $this->slug, $this->siteUrl),
             self::GENERATION_FAILED => $telegram->sendErrorMessage($this->chatId),
+            self::PAYMENT_SUCCEEDED => $telegram->sendPaymentSucceededMessage($this->chatId, (string) $this->tierLabel, (string) $this->until),
+            self::SUBSCRIPTION_EXPIRED => $telegram->sendSubscriptionExpiredMessage($this->chatId, (string) $this->tierLabel),
             default => throw new InvalidArgumentException("Неизвестный тип уведомления: {$this->type}"),
         };
     }
