@@ -16,7 +16,7 @@ readonly class ProfileService
     /** За сколько последних дней показывать просмотры на платных уровнях */
     public const int VIEWS_DAYS = 14;
 
-    public function __construct(private TierService $tiers) {}
+    public function __construct(private TierService $tiers, private BillingService $billing) {}
 
     /**
      * Профиль пользователя. Пользователя в базе может ещё не быть (не создавал сайтов): тогда профиль пустой.
@@ -41,6 +41,10 @@ readonly class ProfileService
                 'is_active' => $subscription->isActive() && ! $subscription->isPeriodEnded(),
                 'is_in_grace' => $subscription->isPeriodEnded(),
             ] : null,
+            'billing' => [
+                'payments_enabled' => $this->billing->paymentsEnabled(),
+                'options' => $this->purchaseOptions($user),
+            ],
             'limits' => [
                 'sites_used' => $user ? $this->tiers->sitesUsed($user) : 0,
                 'sites_max' => $settings->maxSites,
@@ -49,6 +53,23 @@ readonly class ProfileService
             'has_generating' => $projects->contains(fn (Project $project) => ! $project->status->isFinal()),
             'projects' => $this->cards($projects->all(), $tier),
         ];
+    }
+
+    /**
+     * Уровни, которые можно купить или до которых можно улучшиться (пусто, если оплата выключена)
+     *
+     * @return list<array{tier: string, label: string, price: int, is_upgrade: bool}>
+     */
+    private function purchaseOptions(?User $user): array
+    {
+        $isUpgrade = $this->billing->paidTier($user)->isPaid();
+
+        return array_map(fn (SiteTier $tier) => [
+            'tier' => $tier->value,
+            'label' => $tier->label(),
+            'price' => $this->tiers->settings($tier)->price,
+            'is_upgrade' => $isUpgrade,
+        ], $this->billing->purchasableTiers($user));
     }
 
     /**
@@ -136,7 +157,13 @@ readonly class ProfileService
 
         $next = $userTier->next();
 
-        return $next ? "Уровень «{$next->label()}» даст больше блоков и вариантов оформления. Подписки скоро появятся." : null;
+        if ($next === null) {
+            return null;
+        }
+
+        $hint = "Уровень «{$next->label()}» даст больше блоков и вариантов оформления.";
+
+        return $this->billing->paymentsEnabled() ? $hint : "{$hint} Подписки скоро появятся.";
     }
 
     /**

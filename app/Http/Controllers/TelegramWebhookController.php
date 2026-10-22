@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\AnalyticsEventType;
 use App\Services\AnalyticsService;
+use App\Services\Payments\StarsWebhookService;
 use App\Services\TelegramService;
 use App\Services\UserService;
 use Illuminate\Http\JsonResponse;
@@ -17,16 +18,35 @@ class TelegramWebhookController extends Controller
         private readonly TelegramService $telegramService,
         private readonly UserService $userService,
         private readonly AnalyticsService $analytics,
+        private readonly StarsWebhookService $stars,
     ) {}
 
     /**
      * Обработать webhook от Telegram.
      * Всегда отвечаем 200, иначе Telegram будет повторять доставку того же обновления.
+     * Исключение — успешный платёж: при сбое отвечаем 500, чтобы Telegram повторил его.
      */
     public function handle(Request $request): JsonResponse
     {
+        $isPayment = is_array($request->input('message.successful_payment'));
+
         try {
+            $preCheckout = $request->input('pre_checkout_query');
+
+            if (is_array($preCheckout)) {
+                $this->stars->handlePreCheckout($preCheckout);
+
+                return response()->json(['ok' => true]);
+            }
+
             $message = $request->input('message', []);
+
+            if ($isPayment) {
+                $this->stars->handleSuccessfulPayment($message);
+
+                return response()->json(['ok' => true]);
+            }
+
             $chatId = data_get($message, 'chat.id');
             $from = data_get($message, 'from', []);
             $text = (string) data_get($message, 'text', '');
@@ -56,6 +76,11 @@ class TelegramWebhookController extends Controller
                 'file' => $e->getFile(),
                 'line' => $e->getLine(),
             ]);
+
+            // Платёж не потерять: ответ 500 заставит Telegram повторить апдейт (повтор безопасен, платёж идемпотентен)
+            if ($isPayment) {
+                return response()->json(['ok' => false], 500);
+            }
         }
 
         return response()->json(['ok' => true]);

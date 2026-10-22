@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BillingController;
 use App\Http\Controllers\MiniAppController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProjectController;
@@ -28,3 +29,7 @@ Route::post('/projects/{project}/regenerate', [ProjectController::class, 'regene
     ->middleware(['telegram.initdata', 'throttle:project-action']);
 Route::post('/projects/{project}/upgrade', [ProjectController::class, 'upgrade'])
     ->middleware(['telegram.initdata', 'throttle:project-action']);
+
+// Счёт на покупку уровня: сначала initData, потом лимит по ID пользователя Telegram
+Route::post('/billing/invoice', [BillingController::class, 'invoice'])
+    ->middleware(['telegram.initdata', 'throttle:billing-invoice']);

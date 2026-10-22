@@ -9,6 +9,9 @@ enum AnalyticsEventType: string
     case SITE_GENERATED = 'site_generated';
     case GENERATION_FAILED = 'generation_failed';
     case SITE_UPGRADED = 'site_upgraded';
+    case PAYMENT_SUCCEEDED = 'payment_succeeded';
+    case SUBSCRIPTION_RENEWED = 'subscription_renewed';
+    case SUBSCRIPTION_EXPIRED = 'subscription_expired';
 
     /**
      * Получить человекочитаемое название
@@ -21,6 +24,9 @@ enum AnalyticsEventType: string
             self::SITE_GENERATED => 'Сгенерированные сайты',
             self::GENERATION_FAILED => 'Ошибки генерации',
             self::SITE_UPGRADED => 'Улучшенные сайты',
+            self::PAYMENT_SUCCEEDED => 'Оплаты',
+            self::SUBSCRIPTION_RENEWED => 'Автопродления подписок',
+            self::SUBSCRIPTION_EXPIRED => 'Истёкшие подписки',
         };
     }
 }
