@@ -14,21 +14,19 @@ class QwenProvider implements AiProviderInterface
 
     public function __construct(
         private readonly string $apiKey,
-        private readonly string $model = 'qwen-plus',
-        private readonly int $timeout = 60,
     ) {}
 
-    public function generate(string $prompt): string
+    public function generate(string $prompt, string $model, int $timeout = 60, int $maxTokens = 2000): string
     {
         if ($this->apiKey === '') {
             throw AiGenerationException::configuration('не задан QWEN_API_KEY');
         }
 
         try {
-            $response = Http::timeout($this->timeout)
+            $response = Http::timeout($timeout)
                 ->withToken($this->apiKey)
                 ->post(self::API_URL, [
-                    'model' => $this->model,
+                    'model' => $model,
                     'messages' => [
                         [
                             'role' => 'system',
@@ -40,6 +38,7 @@ class QwenProvider implements AiProviderInterface
                         ],
                     ],
                     'temperature' => 0.7,
+                    'max_tokens' => $maxTokens,
                     'response_format' => ['type' => 'json_object'],
                 ]);
         } catch (ConnectionException $e) {
@@ -59,7 +58,7 @@ class QwenProvider implements AiProviderInterface
         }
 
         Log::info('Qwen API: успешный ответ', [
-            'model' => $this->model,
+            'model' => $model,
             'prompt_length' => mb_strlen($prompt),
             'response_length' => mb_strlen($content),
         ]);

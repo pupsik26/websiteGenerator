@@ -124,6 +124,8 @@ class ProjectCreationTest extends TestCase
 
     public function test_project_creation_is_rate_limited_per_telegram_user(): void
     {
+        // Лимит сайтов уровня не должен мешать проверке rate limit
+        config(['billing.test_tier' => 'premium']);
         $this->mockInitDataUser(['id' => self::REAL_TELEGRAM_ID, 'first_name' => 'Вадим']);
 
         for ($i = 0; $i < 3; $i++) {

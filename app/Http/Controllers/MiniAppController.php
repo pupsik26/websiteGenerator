@@ -3,14 +3,58 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ProjectTheme;
+use App\Enums\SiteBlock;
+use App\Enums\SiteTier;
+use App\Http\Middleware\ValidateTelegramInitData;
+use App\Services\TierService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class MiniAppController extends Controller
 {
+    public function __construct(private readonly TierService $tierService) {}
+
     public function index(): View
     {
+        // Пока JS не получил уровень пользователя, показываем темы простого уровня
+        $themes = array_map(
+            ProjectTheme::from(...),
+            $this->tierService->settings(SiteTier::BASIC)->themes,
+        );
+
         return view('miniapp.index', [
-            'themes' => ProjectTheme::cases(),
+            'themes' => $themes,
+        ]);
+    }
+
+    /**
+     * Что умеет форма для уровня пользователя: темы, платные поля и лимиты фото.
+     * Пользователь определяется только по подписанному initData.
+     */
+    public function formSettings(Request $request): JsonResponse
+    {
+        $telegramUser = (array) $request->attributes->get(ValidateTelegramInitData::ATTRIBUTE, []);
+        $tier = $this->tierService->userTierByTelegramId((int) ($telegramUser['id'] ?? 0));
+        $settings = $this->tierService->settings($tier);
+
+        return response()->json([
+            'tier' => $tier->value,
+            'tier_label' => $tier->label(),
+            'themes' => array_map(
+                fn (string $theme) => ['value' => $theme, ...ProjectTheme::from($theme)->uiData()],
+                $settings->themes,
+            ),
+            'ai_theme' => $settings->aiTheme,
+            'experience' => $tier->isPaid(),
+            'prices' => $settings->allowsBlock(SiteBlock::PRICES),
+            'reviews' => $settings->allowsBlock(SiteBlock::REVIEWS),
+            'coverage' => $settings->allowsBlock(SiteBlock::COVERAGE),
+            'photos' => $settings->allowsPhotos(),
+            'max_work_photos' => $settings->maxWorkPhotos(),
+            'max_photo_kb' => (int) config('billing.photos.max_file_kb', 8192),
+            'max_prices' => 6,
+            'max_reviews' => 3,
         ]);
     }
 }

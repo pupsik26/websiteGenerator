@@ -6,6 +6,7 @@ use App\Ai\Contracts\AiProviderInterface;
 use App\Ai\Exceptions\AiGenerationException;
 use App\Enums\ProjectStatus;
 use App\Enums\ProjectTheme;
+use App\Enums\SiteTier;
 use App\Jobs\GenerateSiteJob;
 use App\Models\Project;
 use App\Models\User;
@@ -37,7 +38,7 @@ class GenerateSiteJobTest extends TestCase
         {
             public function __construct(private readonly string|\Throwable $result) {}
 
-            public function generate(string $prompt): string
+            public function generate(string $prompt, string $model, int $timeout = 60, int $maxTokens = 2000): string
             {
                 if ($this->result instanceof \Throwable) {
                     throw $this->result;
@@ -92,5 +93,32 @@ class GenerateSiteJobTest extends TestCase
 
         $this->assertLessThan(config('queue.connections.redis.retry_after'), $job->timeout);
         $this->assertLessThan(config('queue.connections.database.retry_after'), $job->timeout);
+    }
+
+    public function test_premium_generation_saves_layout_and_ai_theme_outside_content(): void
+    {
+        $project = $this->project();
+        $project->update([
+            'tier' => SiteTier::PREMIUM,
+            'raw_data' => array_merge($project->raw_data, ['theme_preference' => 'ai']),
+        ]);
+        $this->fakeAi(json_encode([
+            'hero' => ['headline' => 'H', 'subheadline' => 'S', 'cta_button' => 'C'],
+            'services' => [['title' => 'T', 'description' => 'D', 'icon' => 'I']],
+            'about' => ['title' => 'A', 'text' => 'B'],
+            'seo' => ['title' => 'Заголовок', 'description' => 'Описание'],
+            'layout' => ['hero-c', 'about-a', 'services-b', 'contacts-a'],
+            'theme' => 'forest',
+        ]));
+        $this->mock(TelegramService::class)->shouldIgnoreMissing();
+
+        GenerateSiteJob::dispatchSync($project);
+
+        $project->refresh();
+        $this->assertSame(ProjectTheme::FOREST, $project->theme);
+        $this->assertSame(['hero-c', 'about-a', 'services-b', 'contacts-a'], $project->layout);
+        $this->assertSame('Заголовок', $project->ai_content['seo']['title']);
+        $this->assertArrayNotHasKey('layout', $project->ai_content);
+        $this->assertArrayNotHasKey('theme', $project->ai_content);
     }
 }

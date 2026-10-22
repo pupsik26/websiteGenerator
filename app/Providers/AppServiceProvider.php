@@ -31,14 +31,10 @@ class AppServiceProvider extends ServiceProvider
             return match (config('services.ai.provider', 'yandex')) {
                 'qwen' => new QwenProvider(
                     apiKey: (string) config('services.qwen.api_key'),
-                    model: (string) config('services.qwen.model', 'qwen-plus'),
-                    timeout: (int) config('services.qwen.timeout', 60),
                 ),
                 default => new YandexGptProvider(
                     keyFilePath: (string) config('services.yandex.key_file_path'),
                     folderId: (string) config('services.yandex.folder_id'),
-                    model: (string) config('services.yandex.model', 'yandexgpt-lite'),
-                    timeout: (int) config('services.yandex.timeout', 60),
                 ),
             };
         });

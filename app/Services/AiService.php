@@ -6,6 +6,9 @@ use App\Ai\Contracts\AiProviderInterface;
 use App\Ai\Exceptions\AiGenerationException;
 use App\Ai\Prompts\LandingPromptBuilder;
 use App\DTO\ProjectData;
+use App\DTO\TierSettings;
+use App\Enums\ProjectTheme;
+use App\Enums\SiteBlock;
 use App\Enums\SiteIcon;
 
 /**
@@ -28,16 +31,23 @@ class AiService
     ) {}
 
     /**
+     * Сгенерировать контент сайта на уровне $settings->tier. Модель, таймаут и лимит токенов берутся из настроек уровня.
+     *
+     * Возвращает hero, services, about и по уровню: process, faq, seo. Ключи layout (список вида "hero-b")
+     * и theme (значение ProjectTheme) — это не контент, а оформление, их сохраняют в колонки проекта.
+     *
+     * @return array<string, mixed>
+     *
      * @throws AiGenerationException
      */
-    public function generateLandingContent(ProjectData $data): array
+    public function generateLandingContent(ProjectData $data, TierSettings $settings): array
     {
-        $prompt = $this->promptBuilder->buildForLanding($data);
+        $prompt = $this->promptBuilder->buildForLanding($data, $settings);
 
-        $rawResponse = $this->aiProvider->generate($prompt);
+        $rawResponse = $this->aiProvider->generate($prompt, $settings->aiModel, $settings->aiTimeout, $settings->aiMaxTokens);
         $content = $this->parseJsonResponse($rawResponse);
 
-        return $this->validateStructure($content);
+        return $this->validateStructure($content, $data, $settings);
     }
 
     private function parseJsonResponse(string $response): array
@@ -62,7 +72,7 @@ class AiService
      * Возвращает только известные поля. Ключ иконки услуги сводится к списку SiteIcon: неизвестный или пустой
      * ключ заменяется иконкой по умолчанию.
      */
-    private function validateStructure(array $data): array
+    private function validateStructure(array $data, ProjectData $input, TierSettings $settings): array
     {
         $hero = $this->requireStrings($data['hero'] ?? null, self::HERO_FIELDS, 'hero');
         $about = $this->requireStrings($data['about'] ?? null, self::ABOUT_FIELDS, 'about');
@@ -78,11 +88,142 @@ class AiService
             $services[] = $item;
         }
 
-        return [
+        $result = [
             'hero' => $hero,
-            'services' => array_slice($services, 0, LandingPromptBuilder::SERVICES_COUNT),
+            'services' => array_slice($services, 0, $settings->maxServices),
             'about' => $about,
         ];
+
+        return $result + $this->extraBlocks($data, $input, $settings);
+    }
+
+    /**
+     * Дополнительные блоки платных уровней. Это необязательная часть: битый или лишний блок отбрасывается,
+     * а не валит всю генерацию. Цены, отзывы, график и район сюда не попадают никогда: любые такие ключи
+     * в ответе ИИ игнорируются, эти данные приходят только из формы.
+     *
+     * @return array<string, mixed>
+     */
+    private function extraBlocks(array $data, ProjectData $input, TierSettings $settings): array
+    {
+        $extra = [];
+
+        if ($settings->allowsBlock(SiteBlock::PROCESS)) {
+            $steps = $this->normalizeItems($data['process']['steps'] ?? null, ['title', 'text'], 6);
+            $title = $this->cleanString($data['process']['title'] ?? null) ?? 'Как я работаю';
+
+            if (count($steps) >= 2) {
+                $extra['process'] = ['title' => $title, 'steps' => $steps];
+            }
+        }
+
+        if ($settings->allowsBlock(SiteBlock::FAQ)) {
+            $faq = $this->normalizeItems($data['faq'] ?? null, ['question', 'answer'], 6);
+
+            if (count($faq) >= 2) {
+                $extra['faq'] = $faq;
+            }
+        }
+
+        if ($settings->seo) {
+            $title = $this->cleanString($data['seo']['title'] ?? null);
+            $description = $this->cleanString($data['seo']['description'] ?? null);
+
+            if ($title !== null && $description !== null) {
+                $extra['seo'] = ['title' => mb_substr($title, 0, 70), 'description' => mb_substr($description, 0, 200)];
+            }
+        }
+
+        if ($settings->variants) {
+            $layout = $this->normalizeLayout($data['layout'] ?? null, $settings);
+
+            if ($layout !== []) {
+                $extra['layout'] = $layout;
+            }
+        }
+
+        $theme = $data['theme'] ?? null;
+
+        if ($settings->aiTheme && $input->themePreference === ProjectTheme::AI_CHOICE
+            && is_string($theme) && in_array($theme, $settings->themes, true) && ProjectTheme::tryFrom($theme)) {
+            $extra['theme'] = $theme;
+        }
+
+        return $extra;
+    }
+
+    /**
+     * Порядок и варианты блоков: только известные ключи вида "hero-b", доступные на уровне, каждый блок один раз.
+     * Контакты ставятся последними.
+     *
+     * @return list<string>
+     */
+    private function normalizeLayout(mixed $layout, TierSettings $settings): array
+    {
+        if (! is_array($layout)) {
+            return [];
+        }
+
+        $allowed = array_flip($this->promptBuilder->allowedLayoutKeys($settings));
+        $result = [];
+
+        foreach ($layout as $entry) {
+            $key = is_string($entry) ? strtolower(trim($entry)) : '';
+            $key = str_contains($key, '-') ? $key : $key.'-'.SiteBlock::DEFAULT_VARIANT;
+            $block = explode('-', $key)[0];
+
+            if (isset($allowed[$key]) && ! isset($result[$block])) {
+                $result[$block] = $key;
+            }
+        }
+
+        if (! isset($result[SiteBlock::CONTACTS->value])) {
+            $result[SiteBlock::CONTACTS->value] = SiteBlock::CONTACTS->value.'-'.SiteBlock::DEFAULT_VARIANT;
+        } else {
+            $contacts = $result[SiteBlock::CONTACTS->value];
+            unset($result[SiteBlock::CONTACTS->value]);
+            $result[SiteBlock::CONTACTS->value] = $contacts;
+        }
+
+        return $result === [SiteBlock::CONTACTS->value => 'contacts-a'] ? [] : array_values($result);
+    }
+
+    /**
+     * Список объектов с обязательными текстовыми полями; некорректные элементы пропускаются
+     *
+     * @param  list<string>  $fields
+     * @return list<array<string, string>>
+     */
+    private function normalizeItems(mixed $items, array $fields, int $limit): array
+    {
+        if (! is_array($items) || ! array_is_list($items)) {
+            return [];
+        }
+
+        $result = [];
+
+        foreach ($items as $item) {
+            $row = [];
+
+            foreach ($fields as $field) {
+                $value = is_array($item) ? $this->cleanString($item[$field] ?? null) : null;
+
+                if ($value === null) {
+                    continue 2;
+                }
+
+                $row[$field] = $value;
+            }
+
+            $result[] = $row;
+        }
+
+        return array_slice($result, 0, $limit);
+    }
+
+    private function cleanString(mixed $value): ?string
+    {
+        return is_string($value) && trim($value) !== '' ? trim($value) : null;
     }
 
     private function requireStrings(mixed $block, array $fields, string $path): array
