@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\MiniAppController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\TelegramWebhookController;
 use Illuminate\Support\Facades\Route;
@@ -12,3 +13,7 @@ Route::post('/webhook/telegram', [TelegramWebhookController::class, 'handle'])
 // Порядок важен: сначала проверяем initData, потом лимит по ID пользователя Telegram
 Route::post('/projects', [ProjectController::class, 'store'])
     ->middleware(['telegram.initdata', 'throttle:create-project']);
+
+// Настройки формы по уровню пользователя (поля, темы, лимиты фото)
+Route::get('/form-settings', [MiniAppController::class, 'formSettings'])
+    ->middleware('telegram.initdata');

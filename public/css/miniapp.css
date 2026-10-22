@@ -151,3 +151,88 @@ body {
         grid-template-columns: repeat(3, 1fr);
     }
 }
+
+/* Расширенные данные платных уровней */
+[hidden] {
+    display: none !important;
+}
+
+.extra {
+    margin-top: 32px;
+    padding-top: 24px;
+    border-top: 1px solid var(--tg-theme-hint-color, #e0e0e0);
+}
+.extra-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 6px;
+}
+.extra-head h3 {
+    margin: 0;
+    font-size: 1.15rem;
+}
+.tier-badge {
+    flex-shrink: 0;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--tg-theme-button-text-color, #fff);
+    background: var(--tg-theme-button-color, #3390ec);
+}
+.extra-hint,
+.field-hint {
+    margin: 0 0 16px;
+    font-size: 0.85rem;
+    color: var(--tg-theme-hint-color, #888);
+}
+.field-hint {
+    margin: 8px 0 0;
+}
+.form-group input[type="file"] {
+    padding: 10px;
+}
+.rows {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.row-item {
+    position: relative;
+    display: grid;
+    gap: 8px;
+    padding: 12px 44px 12px 12px;
+    border-radius: 14px;
+    background: var(--tg-theme-secondary-bg-color, #f5f5f5);
+}
+.row-item input,
+.row-item textarea {
+    background-color: var(--tg-theme-bg-color, #fff);
+}
+.remove-row {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--tg-theme-hint-color, #888);
+    font-size: 1.4rem;
+    line-height: 1;
+    cursor: pointer;
+}
+.add-row {
+    width: 100%;
+    padding: 12px;
+    border: 1px dashed var(--tg-theme-button-color, #3390ec);
+    border-radius: 14px;
+    background: transparent;
+    color: var(--tg-theme-button-color, #3390ec);
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+}

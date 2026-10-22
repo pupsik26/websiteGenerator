@@ -75,6 +75,16 @@ class TierService
     }
 
     /**
+     * Уровень пользователя по подтверждённому Telegram ID (пользователя в базе может ещё не быть)
+     */
+    public function userTierByTelegramId(int $telegramId): SiteTier
+    {
+        $user = $telegramId > 0 ? User::where('telegram_id', $telegramId)->first() : null;
+
+        return $this->userTier($user);
+    }
+
+    /**
      * Уровень, на котором сайт видит посетитель: min(уровень проекта, уровень владельца).
      */
     public function visibleTier(Project $project): SiteTier

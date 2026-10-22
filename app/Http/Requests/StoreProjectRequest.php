@@ -6,7 +6,6 @@ use App\DTO\TierSettings;
 use App\Enums\ProjectTheme;
 use App\Enums\SiteBlock;
 use App\Http\Middleware\ValidateTelegramInitData;
-use App\Models\User;
 use App\Services\TierService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -46,10 +45,8 @@ class StoreProjectRequest extends FormRequest
     public function tierSettings(): TierSettings
     {
         $tiers = app(TierService::class);
-        $telegramId = (int) $this->telegramUser()['id'];
-        $user = $telegramId ? User::where('telegram_id', $telegramId)->first() : null;
 
-        return $tiers->settings($tiers->userTier($user));
+        return $tiers->settings($tiers->userTierByTelegramId((int) $this->telegramUser()['id']));
     }
 
     /**

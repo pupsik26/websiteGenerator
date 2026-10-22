@@ -222,6 +222,51 @@ class Project extends Model
     }
 
     /**
+     * Стаж в годах; null — не указан или не доступен на видимом уровне
+     */
+    public function experienceYears(): ?int
+    {
+        $years = $this->raw_data['experience_years'] ?? null;
+
+        if (! is_numeric($years) || (int) $years <= 0 || ! $this->visibleTier()->isPaid()) {
+            return null;
+        }
+
+        return (int) $years;
+    }
+
+    /**
+     * Стаж словами с правильным склонением: «1 год», «3 года», «12 лет»
+     */
+    public function experienceLabel(): ?string
+    {
+        $years = $this->experienceYears();
+
+        if ($years === null) {
+            return null;
+        }
+
+        $lastTwo = $years % 100;
+        $last = $years % 10;
+        $word = match (true) {
+            $lastTwo >= 11 && $lastTwo <= 14 => 'лет',
+            $last === 1 => 'год',
+            $last >= 2 && $last <= 4 => 'года',
+            default => 'лет',
+        };
+
+        return "{$years} {$word}";
+    }
+
+    /**
+     * Цена «от …» для вывода на сайте; 0 — «Бесплатно»
+     */
+    public function formatPrice(int $price): string
+    {
+        return $price === 0 ? 'Бесплатно' : "от\u{00A0}".number_format($price, 0, ',', "\u{00A0}")."\u{00A0}₽";
+    }
+
+    /**
      * Ссылка на фото мастера; null — фото нет или оно не доступно на видимом уровне
      */
     public function masterPhotoUrl(): ?string
@@ -250,6 +295,14 @@ class Project extends Model
             fn (string $path) => Storage::disk('public')->url($path),
             array_filter((array) ($this->photos['works'] ?? []), 'is_string'),
         ));
+    }
+
+    /**
+     * Нужны ли og-теги: SEO-мета доступна только на уровне с флагом seo (сложный)
+     */
+    public function hasSeoMeta(): bool
+    {
+        return app(TierService::class)->settings($this->visibleTier())->seo;
     }
 
     /**
