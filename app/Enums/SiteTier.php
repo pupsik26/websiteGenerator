@@ -14,9 +14,9 @@ enum SiteTier: string
     public function label(): string
     {
         return match ($this) {
-            self::BASIC => 'Простой',
-            self::STANDARD => 'Средний',
-            self::PREMIUM => 'Сложный',
+            self::BASIC => 'Базовый',
+            self::STANDARD => 'Бизнес',
+            self::PREMIUM => 'Pro',
         };
     }
 

@@ -142,7 +142,7 @@ class StarsPaymentsTest extends TestCase
     {
         $user = $this->user();
         $this->mockTelegram()->shouldReceive('sendPaymentSucceededMessage')->once()
-            ->withArgs(fn (int $chatId, string $label, string $until) => $chatId === self::TELEGRAM_ID && $label === 'Средний');
+            ->withArgs(fn (int $chatId, string $label, string $until) => $chatId === self::TELEGRAM_ID && $label === 'Бизнес');
 
         $this->sendUpdate($this->successfulPayment($user))->assertOk();
 
@@ -249,7 +249,7 @@ class StarsPaymentsTest extends TestCase
         $inGrace = $this->subscription($user, SiteTier::STANDARD, 'charge-a', -6);
         // Период закончился 8 дней назад: льготный период прошёл
         $overdue = $this->subscription($user, SiteTier::PREMIUM, 'charge-b', -8);
-        $this->mockTelegram()->shouldReceive('sendSubscriptionExpiredMessage')->once()->with(self::TELEGRAM_ID, 'Сложный');
+        $this->mockTelegram()->shouldReceive('sendSubscriptionExpiredMessage')->once()->with(self::TELEGRAM_ID, 'Pro');
 
         $this->artisan('subscriptions:expire')->assertSuccessful();
 

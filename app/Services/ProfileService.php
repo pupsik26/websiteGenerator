@@ -185,7 +185,7 @@ readonly class ProfileService
             return null;
         }
 
-        $hint = "Уровень «{$next->label()}» даст больше блоков и вариантов оформления.";
+        $hint = "Тариф «{$next->label()}» даст больше блоков и вариантов оформления.";
 
         return $this->billing->paymentsEnabled() ? $hint : "{$hint} Подписки скоро появятся.";
     }

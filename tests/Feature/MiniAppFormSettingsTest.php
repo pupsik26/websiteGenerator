@@ -82,7 +82,7 @@ class MiniAppFormSettingsTest extends TestCase
         $this->settings()
             ->assertOk()
             ->assertJsonPath('tier', 'premium')
-            ->assertJsonPath('tier_label', 'Сложный')
+            ->assertJsonPath('tier_label', 'Pro')
             ->assertJsonPath('ai_theme', true)
             ->assertJsonCount(6, 'themes');
     }

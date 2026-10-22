@@ -13,7 +13,7 @@ class TierLimitException extends RuntimeException
 {
     public static function sitesLimit(int $limit): self
     {
-        return new self("Достигнут лимит сайтов на вашем уровне: {$limit}. Улучшите тариф, чтобы создать больше сайтов.");
+        return new self("Достигнут лимит сайтов на вашем тарифе: {$limit}. Улучшите тариф, чтобы создать больше сайтов.");
     }
 
     public static function regenerationsLimit(int $limit): self
@@ -23,17 +23,17 @@ class TierLimitException extends RuntimeException
 
     public static function alreadyAtTier(): self
     {
-        return new self('Сайт уже создан на вашем текущем уровне, улучшать нечего.');
+        return new self('Сайт уже создан на вашем текущем тарифе, улучшать нечего.');
     }
 
     public static function sameTier(): self
     {
-        return new self('Сайт уже создан на этом уровне. Выберите другой уровень.');
+        return new self('Сайт уже создан на этом тарифе. Выберите другой тариф.');
     }
 
     public static function tierUnavailable(SiteTier $tier): self
     {
-        return new self("Уровень «{$tier->label()}» вам недоступен: он выше вашего текущего уровня.");
+        return new self("Тариф «{$tier->label()}» вам недоступен: он выше вашего текущего тарифа.");
     }
 
     public static function subscriptionEnded(): self

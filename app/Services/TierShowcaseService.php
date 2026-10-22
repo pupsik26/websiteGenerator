@@ -88,7 +88,7 @@ readonly class TierShowcaseService
         $features = [];
 
         if ($previous !== null) {
-            $features[] = $this->feature("Всё из {$this->genitiveLabel($previous->tier)}", true);
+            $features[] = $this->feature("Всё из тарифа «{$previous->tier->label()}»", true);
         } else {
             $features[] = $this->feature('Hero, услуги, о себе, контакты', true);
         }
@@ -145,15 +145,6 @@ readonly class TierShowcaseService
     private function feature(string $text, bool $included, bool $isNew = false): array
     {
         return ['text' => $text, 'included' => $included, 'is_new' => $included && $isNew];
-    }
-
-    private function genitiveLabel(SiteTier $tier): string
-    {
-        return match ($tier) {
-            SiteTier::BASIC => 'простого',
-            SiteTier::STANDARD => 'среднего',
-            SiteTier::PREMIUM => 'сложного',
-        };
     }
 
     /**

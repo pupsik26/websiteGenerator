@@ -178,6 +178,6 @@ class ProjectFormTierTest extends TestCase
         $this->submit($this->payload())
             ->assertStatus(422)
             ->assertJson(['success' => false])
-            ->assertJsonPath('message', 'Достигнут лимит сайтов на вашем уровне: 1. Улучшите тариф, чтобы создать больше сайтов.');
+            ->assertJsonPath('message', 'Достигнут лимит сайтов на вашем тарифе: 1. Улучшите тариф, чтобы создать больше сайтов.');
     }
 }

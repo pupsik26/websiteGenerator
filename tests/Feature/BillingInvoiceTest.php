@@ -60,7 +60,7 @@ class BillingInvoiceTest extends TestCase
             ->withArgs(function (array $params) use ($user) {
                 return $params['currency'] === 'XTR'
                     && $params['subscription_period'] === 2592000
-                    && $params['prices'] === [['label' => 'Подписка «Средний»', 'amount' => 2]]
+                    && $params['prices'] === [['label' => 'Подписка «Бизнес»', 'amount' => 2]]
                     && $params['payload'] === "sub:{$user->id}:standard"
                     && $params['provider_token'] === '';
             })

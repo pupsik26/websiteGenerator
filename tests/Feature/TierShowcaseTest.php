@@ -82,7 +82,7 @@ class TierShowcaseTest extends TestCase
         $this->assertContains('Сайт виден в поиске: SEO-мета, og-теги', $newOnPremium);
         $this->assertContains('Счётчики, карусель, премиум-hero', $newOnPremium);
         $this->assertNotContains('Форма заявок в Telegram', $newOnPremium);
-        $this->assertNotContains('Всё из среднего', $newOnPremium);
+        $this->assertNotContains('Всё из тарифа «Бизнес»', $newOnPremium);
     }
 
     public function test_purchase_is_soon_while_payments_are_disabled(): void
