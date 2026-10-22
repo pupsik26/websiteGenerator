@@ -58,7 +58,10 @@ class StatsReportTest extends TestCase
         $this->eventAt('2026-10-21 11:00', AnalyticsEventType::PROJECT_CREATED);
         $this->eventAt('2026-10-21 12:00', AnalyticsEventType::GENERATION_FAILED);
         $this->eventAt('2026-10-21 13:00', 'payment_succeeded');
+        $this->eventAt('2026-10-21 14:00', AnalyticsEventType::LEAD_RECEIVED);
+        $this->eventAt('2026-10-21 15:00', AnalyticsEventType::LEAD_RECEIVED);
         $this->eventAt('2026-10-20 10:00', AnalyticsEventType::PROJECT_CREATED);
+        $this->eventAt('2026-10-20 11:00', AnalyticsEventType::LEAD_RECEIVED);
 
         $this->viewsOn('2026-10-21', 7);
         $this->viewsOn('2026-10-20', 100);
@@ -78,7 +81,8 @@ class StatsReportTest extends TestCase
                     && str_contains($text, 'Создано сайтов: 2')
                     && str_contains($text, 'Ошибки генерации: 1')
                     && str_contains($text, 'Оплаты: 1')
-                    && str_contains($text, 'Просмотры сайтов: 7');
+                    && str_contains($text, 'Просмотры сайтов: 7')
+                    && str_contains($text, 'Заявок: 2');
             }));
 
         $this->artisan('stats:daily-report')->assertSuccessful();
@@ -96,6 +100,7 @@ class StatsReportTest extends TestCase
         $this->assertStringContainsString('ad_vk1: 1', $output);
         $this->assertStringContainsString('Создано сайтов: 3', $output);
         $this->assertStringContainsString('Просмотры сайтов: 107', $output);
+        $this->assertStringContainsString('Заявок: 3', $output);
     }
 
     public function test_report_defaults_to_yesterday(): void

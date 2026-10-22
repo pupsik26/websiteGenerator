@@ -190,7 +190,13 @@ readonly class ProjectService
         // Адрес сайта фиксируем сейчас, в веб-запросе: route() берёт домен, на который пришла
         // заявка (актуальный адрес ngrok при локальной разработке). Воркер очереди читает
         // APP_URL один раз при старте и после смены адреса выдал бы старую ссылку.
-        GenerateSiteJob::dispatch($project, route('site.show', $project->slug));
+        //
+        // Сайты владельцев сложного уровня идут в приоритетную очередь (уровень на момент постановки)
+        $queue = $this->tiers->userTier($project->user) === SiteTier::PREMIUM
+            ? GenerateSiteJob::QUEUE_HIGH
+            : GenerateSiteJob::QUEUE_DEFAULT;
+
+        GenerateSiteJob::dispatch($project, route('site.show', $project->slug))->onQueue($queue);
     }
 
     /**

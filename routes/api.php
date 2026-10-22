@@ -4,8 +4,15 @@ use App\Http\Controllers\BillingController;
 use App\Http\Controllers\MiniAppController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\SiteLeadController;
 use App\Http\Controllers\TelegramWebhookController;
 use Illuminate\Support\Facades\Route;
+
+// Заявка с публичного сайта. Без сессии и cookie, поэтому CSRF-токена нет: защита — лимит по IP и по сайту,
+// honeypot и валидация. IP и User-Agent не сохраняются (IP живёт только в ключе лимитера)
+Route::post('/sites/{slug}/lead', [SiteLeadController::class, 'store'])
+    ->middleware('throttle:site-lead')
+    ->name('site.lead');
 
 // Все запросы приходят с IP Telegram, поэтому лимит по IP здесь не ставим —
 // подлинность проверяет секретный заголовок (telegram.webhook)

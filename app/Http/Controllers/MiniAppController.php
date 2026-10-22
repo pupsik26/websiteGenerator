@@ -58,6 +58,7 @@ class MiniAppController extends Controller
             ),
             'ai_theme' => $settings->aiTheme,
             'experience' => $tier->isPaid(),
+            'stats' => $settings->allowsBlock(SiteBlock::STATS),
             'prices' => $settings->allowsBlock(SiteBlock::PRICES),
             'reviews' => $settings->allowsBlock(SiteBlock::REVIEWS),
             'coverage' => $settings->allowsBlock(SiteBlock::COVERAGE),

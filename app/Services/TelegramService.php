@@ -174,6 +174,24 @@ class TelegramService
     }
 
     /**
+     * Заявка с сайта владельцу. Обычный текст без разметки: данные посетителя не должны ломать сообщение.
+     *
+     * @param  array{site?: string, name?: string, phone?: string, message?: string|null}  $lead
+     *
+     * @throws TelegramDeliveryException — повторы делает SendTelegramMessageJob
+     */
+    public function sendLeadMessage(int $chatId, array $lead): void
+    {
+        $text = "Новая заявка с сайта {$lead['site']}\n\nИмя: {$lead['name']}\nТелефон: {$lead['phone']}";
+
+        if (filled($lead['message'] ?? null)) {
+            $text .= "\nСообщение: {$lead['message']}";
+        }
+
+        $this->send(['chat_id' => $chatId, 'text' => mb_substr($text, 0, 4000)]);
+    }
+
+    /**
      * @param  array<string, mixed>  $params
      *
      * @throws TelegramDeliveryException

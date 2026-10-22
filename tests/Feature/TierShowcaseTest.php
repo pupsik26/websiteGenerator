@@ -73,9 +73,15 @@ class TierShowcaseTest extends TestCase
         $this->assertContains('Индексация в поиске', $texts($cards[1], false));
         $this->assertContains('Сайт виден в поиске: SEO-мета, og-теги', $texts($cards[2], true));
         $this->assertContains('Без плашки бота', $texts($cards[1], true));
+        $this->assertContains('Форма заявок в Telegram', $texts($cards[0], false));
+        $this->assertContains('Форма заявок в Telegram', $texts($cards[1], true));
+        $this->assertContains('Счётчики, карусель, премиум-hero', $texts($cards[1], false));
+        $this->assertContains('Счётчики, карусель, премиум-hero', $texts($cards[2], true));
 
         $newOnPremium = array_column(array_filter($cards[2]['features'], fn (array $feature) => $feature['is_new']), 'text');
         $this->assertContains('Сайт виден в поиске: SEO-мета, og-теги', $newOnPremium);
+        $this->assertContains('Счётчики, карусель, премиум-hero', $newOnPremium);
+        $this->assertNotContains('Форма заявок в Telegram', $newOnPremium);
         $this->assertNotContains('Всё из среднего', $newOnPremium);
     }
 

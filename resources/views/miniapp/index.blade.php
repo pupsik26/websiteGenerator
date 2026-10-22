@@ -101,6 +101,17 @@
             <input type="number" name="experience_years" min="0" max="60" inputmode="numeric" placeholder="10">
         </div>
 
+        <div class="form-group" data-feature="stats" hidden>
+            <label>Выполнено проектов или заказов</label>
+            <input type="number" name="projects_done" min="1" max="1000000" inputmode="numeric" placeholder="250">
+        </div>
+
+        <div class="form-group" data-feature="stats" hidden>
+            <label>Довольных клиентов</label>
+            <input type="number" name="happy_clients" min="1" max="1000000" inputmode="numeric" placeholder="180">
+            <p class="extra-hint">Эти цифры и стаж превращаются в блок «Счётчики». Указывайте только правду. Блок покажется, если заполнено хотя бы два значения.</p>
+        </div>
+
         <div class="form-group" data-feature="reviews" hidden>
             <label>Отзывы клиентов (до 3)</label>
             <div class="rows" id="reviewRows"></div>

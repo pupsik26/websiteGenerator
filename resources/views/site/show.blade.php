@@ -62,5 +62,6 @@
     {!! SiteIcon::PHONE->svg() !!}<span>Позвонить</span>
 </a>
 
+<script src="{{ asset('js/site.js') }}" defer></script>
 </body>
 </html>

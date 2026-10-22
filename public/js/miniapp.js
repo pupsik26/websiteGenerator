@@ -226,6 +226,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const features = {
             experience: loaded.experience,
+            stats: loaded.stats,
             reviews: loaded.reviews,
             coverage: loaded.coverage,
             photos: loaded.photos,
@@ -331,6 +332,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (settings.experience) {
             const years = getVal('experience_years');
             if (years !== '') body.append('experience_years', years);
+        }
+        if (settings.stats) {
+            ['projects_done', 'happy_clients'].forEach((name) => {
+                const value = getVal(name);
+                if (value !== '') body.append(name, value);
+            });
         }
         if (!tierGroup.hidden) body.append('tier', settings.tier);
         if (settings.reviews) collectRows(reviewRows, 'reviews', ['author', 'text'], body);

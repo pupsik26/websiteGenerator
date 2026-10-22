@@ -38,6 +38,7 @@ class TierService
             variants: (bool) ($config['variants'] ?? false),
             seo: (bool) ($config['seo'] ?? false),
             blocks: array_map('boolval', (array) ($config['blocks'] ?? [])),
+            premiumVariants: (bool) ($config['premium_variants'] ?? false),
         );
     }
 

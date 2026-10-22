@@ -24,6 +24,7 @@ class StatsReportService
      *     renewals: int,
      *     expired: int,
      *     views: int,
+     *     leads: int,
      * }
      */
     public function build(Carbon $from, Carbon $to): array
@@ -59,6 +60,7 @@ class StatsReportService
             'views' => (int) DB::table('project_daily_views')
                 ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
                 ->sum('views'),
+            'leads' => $eventCount(AnalyticsEventType::LEAD_RECEIVED->value),
         ];
     }
 
@@ -85,6 +87,7 @@ class StatsReportService
         $lines[] = "Оплаты: {$report['payments']} (из них автопродлений: {$report['renewals']})";
         $lines[] = "Истекло подписок: {$report['expired']}";
         $lines[] = "Просмотры сайтов: {$report['views']}";
+        $lines[] = "Заявок: {$report['leads']}";
 
         return implode("\n", $lines);
     }

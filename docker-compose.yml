@@ -28,7 +28,7 @@ services:
             dockerfile: docker/php/Dockerfile
             target: dev
         container_name: website_queue
-        command: php artisan queue:work --tries=3 --sleep=3 --max-time=3600
+        command: php artisan queue:work --queue=high,default --tries=3 --sleep=3 --max-time=3600
         restart: unless-stopped
         volumes:
             - .:/var/www/html

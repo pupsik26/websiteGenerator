@@ -13,6 +13,7 @@ enum AnalyticsEventType: string
     case PAYMENT_SUCCEEDED = 'payment_succeeded';
     case SUBSCRIPTION_RENEWED = 'subscription_renewed';
     case SUBSCRIPTION_EXPIRED = 'subscription_expired';
+    case LEAD_RECEIVED = 'lead_received';
 
     /**
      * Получить человекочитаемое название
@@ -29,6 +30,7 @@ enum AnalyticsEventType: string
             self::PAYMENT_SUCCEEDED => 'Оплаты',
             self::SUBSCRIPTION_RENEWED => 'Автопродления подписок',
             self::SUBSCRIPTION_EXPIRED => 'Истёкшие подписки',
+            self::LEAD_RECEIVED => 'Заявки с сайтов',
         };
     }
 }

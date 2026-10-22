@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\DTO\TierSettings;
+use App\Enums\SiteBlock;
 use App\Enums\SiteTier;
 use App\Models\User;
 
@@ -69,8 +70,8 @@ readonly class TierShowcaseService
     {
         return match ($tier) {
             SiteTier::BASIC => 'Визитка для пробы',
-            SiteTier::STANDARD => 'Всё, что нужно, чтобы продавать',
-            SiteTier::PREMIUM => 'Чтобы вас находили',
+            SiteTier::STANDARD => 'Продавайте и принимайте заявки прямо в Telegram',
+            SiteTier::PREMIUM => 'Чтобы вас находили и запоминали',
         };
     }
 
@@ -116,6 +117,17 @@ readonly class TierShowcaseService
         if ($settings->aiTheme) {
             $features[] = $this->feature('ИИ подбирает тему под нишу', true, true);
         }
+
+        $features[] = $this->feature(
+            'Форма заявок в Telegram',
+            $settings->allowsBlock(SiteBlock::LEAD),
+            $previous !== null && ! $previous->allowsBlock(SiteBlock::LEAD),
+        );
+        $features[] = $this->feature(
+            'Счётчики, карусель, премиум-hero',
+            $settings->premiumVariants,
+            $previous !== null && $settings->premiumVariants && ! $previous->premiumVariants,
+        );
 
         $features[] = $this->feature($paid ? 'Без плашки бота' : 'Плашка бота в подвале остаётся', $paid);
         $features[] = $this->feature(

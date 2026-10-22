@@ -134,6 +134,11 @@ class StoreProjectRequest extends FormRequest
             $rules['experience_years'] = ['nullable', 'integer', 'min:0', 'max:60'];
         }
 
+        if ($settings->allowsBlock(SiteBlock::STATS)) {
+            $rules['projects_done'] = ['nullable', 'integer', 'min:1', 'max:1000000'];
+            $rules['happy_clients'] = ['nullable', 'integer', 'min:1', 'max:1000000'];
+        }
+
         if ($settings->allowsBlock(SiteBlock::REVIEWS)) {
             $rules['reviews'] = ['nullable', 'array', 'max:3'];
             $rules['reviews.*.author'] = ['required', 'string', 'max:60'];
@@ -205,6 +210,13 @@ class StoreProjectRequest extends FormRequest
             'experience_years.integer' => 'Стаж указывается целым числом лет',
             'experience_years.max' => 'Стаж не может быть больше 60 лет',
 
+            'projects_done.integer' => 'Количество проектов указывается целым числом',
+            'projects_done.min' => 'Количество проектов должно быть не меньше 1',
+            'projects_done.max' => 'Количество проектов не может быть больше 1 000 000',
+            'happy_clients.integer' => 'Количество клиентов указывается целым числом',
+            'happy_clients.min' => 'Количество клиентов должно быть не меньше 1',
+            'happy_clients.max' => 'Количество клиентов не может быть больше 1 000 000',
+
             'reviews.max' => 'Можно указать не больше 3 отзывов',
             'reviews.*.author.required' => 'Укажите имя автора отзыва',
             'reviews.*.text.required' => 'Укажите текст отзыва',
@@ -240,6 +252,8 @@ class StoreProjectRequest extends FormRequest
             'portfolio_link' => 'ссылка на портфолио',
             'theme_preference' => 'тема дизайна',
             'experience_years' => 'стаж',
+            'projects_done' => 'выполнено проектов',
+            'happy_clients' => 'довольных клиентов',
             'reviews' => 'отзывы',
             'work_schedule' => 'график работы',
             'service_area' => 'район выезда',

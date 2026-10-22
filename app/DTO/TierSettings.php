@@ -29,6 +29,7 @@ readonly class TierSettings
         public bool $variants = false,
         public bool $seo = false,
         public array $blocks = [],
+        public bool $premiumVariants = false,
     ) {}
 
     /**
@@ -37,6 +38,23 @@ readonly class TierSettings
     public function allowsBlock(SiteBlock $block): bool
     {
         return $block->isCore() || ($this->blocks[$block->value] ?? false);
+    }
+
+    /**
+     * Доступен ли вариант вёрстки блока. Без флага variants всегда только вариант по умолчанию,
+     * премиум-варианты (hero-d, gallery-c) требуют флага premium_variants.
+     */
+    public function allowsVariant(SiteBlock $block, string $variant): bool
+    {
+        if (! $this->variants) {
+            return $variant === SiteBlock::DEFAULT_VARIANT;
+        }
+
+        if (in_array($variant, $block->premiumVariants(), true)) {
+            return $this->premiumVariants;
+        }
+
+        return in_array($variant, $block->variants(), true);
     }
 
     /**
