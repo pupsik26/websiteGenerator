@@ -187,7 +187,7 @@ class StoreProjectRequest extends FormRequest
             'services.required' => 'Укажите хотя бы одну услугу',
             'services.array' => 'Услуги должны быть списком',
             'services.min' => 'Укажите хотя бы одну услугу',
-            'services.max' => "На выбранном уровне можно указать не больше {$this->tierSettings()->maxServices} услуг",
+            'services.max' => "На выбранном тарифе можно указать не больше {$this->tierSettings()->maxServices} услуг",
             'services.*.title.required' => 'Укажите название для каждой услуги',
             'services.*.title.max' => 'Название услуги не должно превышать 100 символов',
             'services.*.price_from.integer' => 'Цена указывается целым числом',

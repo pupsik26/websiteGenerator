@@ -132,7 +132,7 @@ class ProfileTest extends TestCase
             ->assertOk()
             ->assertJsonPath('available_tiers.0.tier', 'basic')
             ->assertJsonPath('available_tiers.1.tier', 'standard')
-            ->assertJsonPath('available_tiers.2.label', 'Сложный')
+            ->assertJsonPath('available_tiers.2.label', 'Pro')
             ->assertJsonPath('projects.0.actions.can_change_tier', true)
             ->assertJsonPath('projects.0.actions.change_tier_is_free', false)
             ->assertJsonCount(2, 'projects.0.actions.tier_choices')
@@ -161,7 +161,7 @@ class ProfileTest extends TestCase
 
         $hint = $this->profile()->assertJsonPath('projects.0.actions.can_upgrade', false)->json('projects.0.actions.upgrade_hint');
 
-        $this->assertStringContainsString('Средний', $hint);
+        $this->assertStringContainsString('Бизнес', $hint);
     }
 
     public function test_paid_profile_has_daily_views_for_last_14_days_and_subscription_end(): void
@@ -194,7 +194,7 @@ class ProfileTest extends TestCase
             ->assertJsonPath('projects.0.visible_tier', 'basic')
             ->assertJsonPath('projects.0.actions.can_upgrade', true)
             ->assertJsonPath('projects.0.actions.upgrade_to', 'premium')
-            ->assertJsonPath('projects.0.actions.upgrade_to_label', 'Сложный');
+            ->assertJsonPath('projects.0.actions.upgrade_to_label', 'Pro');
     }
 
     public function test_upgrade_is_unavailable_when_regenerations_are_exhausted(): void

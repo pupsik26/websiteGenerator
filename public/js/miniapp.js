@@ -153,7 +153,7 @@ document.addEventListener('DOMContentLoaded', () => {
         rows.forEach((row, index) => {
             const price = row.querySelector('[data-field="price_from"]');
             price.disabled = !priceOn;
-            price.placeholder = priceOn ? 'Цена от, ₽' : 'со среднего уровня';
+            price.placeholder = priceOn ? 'Цена от, ₽' : 'с тарифа «Бизнес»';
             row.querySelector('.remove-row').hidden = rows.length <= 1;
             row.classList.toggle('is-over', index >= limit);
         });
@@ -161,7 +161,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const over = rows.length - limit;
         servicesWarning.hidden = over <= 0;
         servicesWarning.textContent = over > 0
-            ? `Услуг больше, чем разрешено на этом уровне (${limit}). Удалите лишние (${over}) или выберите уровень выше, иначе заявку не отправить.`
+            ? `Услуг больше, чем разрешено на этом тарифе (${limit}). Удалите лишние (${over}) или выберите тариф выше, иначе заявку не отправить.`
             : '';
 
         const atLimit = rows.length >= limit;
@@ -171,7 +171,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const next = tiers.find((tier) => tier.max_services > limit);
         let hint = `Услуг: ${rows.length} из ${limit}.`;
         if (atLimit && next) {
-            hint += ` Ещё ${next.max_services - limit} на уровне «${next.label}».`;
+            hint += ` Ещё ${next.max_services - limit} на тарифе «${next.label}».`;
         }
         servicesHint.textContent = hint;
 
@@ -387,7 +387,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         if (services.length > servicesLimit()) {
-            tg.showAlert(`На выбранном уровне можно указать не больше ${servicesLimit()} услуг. Удалите лишние или выберите уровень выше.`);
+            tg.showAlert(`На выбранном тарифе можно указать не больше ${servicesLimit()} услуг. Удалите лишние или выберите тариф выше.`);
             return;
         }
 
@@ -619,7 +619,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     };
 
-    // Панель смены уровня: любой доступный уровень, включая понижение («попробовать на средней»)
+    // Панель смены тарифа: любой доступный уровень, включая понижение («попробовать на «Бизнес»»)
     const renderTierChange = (project) => {
         const can = project.actions;
         const panel = el('div', 'tier-change');
@@ -639,7 +639,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         panel.append(select, el('p', 'site-hint', cost), makeButton('Применить', 'btn-primary', () => {
             const label = select.options[select.selectedIndex].textContent;
-            confirmAction(project, 'tier', `Пересоздать сайт на уровне «${label}»? ${cost}`, { tier: select.value });
+            confirmAction(project, 'tier', `Пересоздать сайт на тарифе «${label}»? ${cost}`, { tier: select.value });
         }));
 
         return panel;
@@ -654,7 +654,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (project.status === 'completed') {
             card.append(project.is_indexed
                 ? el('p', 'site-index is-indexed', '✓ Индексируется в поиске')
-                : el('p', 'site-index', 'Не индексируется — доступно на сложном уровне'));
+                : el('p', 'site-index', 'Не индексируется — доступно на тарифе Pro'));
         }
 
         if (project.status === 'completed') card.append(renderViews(project.views));
@@ -783,7 +783,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     tiersInfoLink?.addEventListener('click', () => {
         formShowcase.hidden = !formShowcase.hidden;
-        tiersInfoLink.textContent = formShowcase.hidden ? 'Что даёт каждый уровень' : 'Скрыть сравнение уровней';
+        tiersInfoLink.textContent = formShowcase.hidden ? 'Что даёт каждый тариф' : 'Скрыть сравнение тарифов';
     });
 
     tabs.hidden = false;

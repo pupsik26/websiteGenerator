@@ -25,7 +25,7 @@ class ChangeTierRequest extends ProjectActionRequest
     {
         return [
             'tier.required' => 'Выберите уровень сайта',
-            'tier.in' => 'Такого уровня не существует',
+            'tier.in' => 'Такого тарифа не существует',
         ];
     }
 

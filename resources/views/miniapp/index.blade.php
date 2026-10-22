@@ -43,13 +43,13 @@
         <input type="text" name="niche" maxlength="150" placeholder="Ремонт стиральных машин" required>
     </div>
 
-    {{-- Единый редактор услуг: название и цена «от» (цена — со среднего уровня). Строки строит miniapp.js --}}
+    {{-- Единый редактор услуг: название и цена «от» (цена — с тарифа «Бизнес»). Строки строит miniapp.js --}}
     <div class="form-group" id="servicesGroup">
         <label><span id="servicesLabel">Ваши услуги</span> *</label>
         <div class="rows" id="serviceRows"></div>
         <button type="button" class="add-row" id="addService">+ Добавить услугу</button>
         <p class="field-hint" id="servicesHint"></p>
-        <p class="field-hint" id="pricesLockHint" hidden>Цену «от» можно указать со среднего уровня: это платная возможность.</p>
+        <p class="field-hint" id="pricesLockHint" hidden>Цену «от» можно указать с тарифа «Бизнес»: это платная возможность.</p>
         <p class="field-warning" id="servicesWarning" role="alert" hidden></p>
     </div>
 
