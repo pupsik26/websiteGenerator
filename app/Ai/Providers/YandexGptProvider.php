@@ -28,25 +28,23 @@ class YandexGptProvider implements AiProviderInterface
     public function __construct(
         private readonly string $keyFilePath,
         private readonly string $folderId,
-        private readonly string $model = 'yandexgpt-lite',
-        private readonly int $timeout = 60,
     ) {}
 
-    public function generate(string $prompt): string
+    public function generate(string $prompt, string $model, int $timeout = 60, int $maxTokens = 2000): string
     {
         $iamToken = $this->getIamToken();
 
         try {
             $response = Http::withOptions(['proxy' => null])
-                ->timeout($this->timeout)
+                ->timeout($timeout)
                 ->withToken($iamToken)
                 ->withHeaders(['x-folder-id' => $this->folderId])
                 ->post(self::GPT_URL, [
-                    'modelUri' => "gpt://{$this->folderId}/{$this->model}/latest",
+                    'modelUri' => "gpt://{$this->folderId}/{$model}/latest",
                     'completionOptions' => [
                         'stream' => false,
                         'temperature' => 0.7,
-                        'maxTokens' => '2000',
+                        'maxTokens' => (string) $maxTokens,
                     ],
                     'messages' => [
                         ['role' => 'system', 'text' => self::SYSTEM_PROMPT],
@@ -75,7 +73,7 @@ class YandexGptProvider implements AiProviderInterface
         }
 
         Log::info('YandexGPT API: успешный ответ', [
-            'model' => $this->model,
+            'model' => $model,
             'prompt_length' => mb_strlen($prompt),
             'response_length' => mb_strlen($content),
         ]);

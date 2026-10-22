@@ -11,6 +11,9 @@ enum ProjectTheme: string
     case MONO = 'mono';
     case OCEAN = 'ocean';
 
+    /** Значение theme_preference: тему под нишу подбирает ИИ (только сложный уровень) */
+    public const string AI_CHOICE = 'ai';
+
     /**
      * Получить человекочитаемое название
      */

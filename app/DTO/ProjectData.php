@@ -4,6 +4,10 @@ namespace App\DTO;
 
 readonly class ProjectData
 {
+    /**
+     * @param  list<array{service: string, price_from: int}>  $prices  Цены «от …» (платные уровни)
+     * @param  list<array{author: string, text: string}>  $reviews  Отзывы клиентов (платные уровни)
+     */
     public function __construct(
         public string $nameNiche,
         public string $services,
@@ -12,6 +16,11 @@ readonly class ProjectData
         public string $city,
         public ?string $portfolioLink,
         public ?string $themePreference,
+        public ?int $experienceYears = null,
+        public array $prices = [],
+        public array $reviews = [],
+        public ?string $workSchedule = null,
+        public ?string $serviceArea = null,
     ) {}
 
     /**
@@ -35,6 +44,11 @@ readonly class ProjectData
             city: $data['city'],
             portfolioLink: $data['portfolio_link'] ?? null,
             themePreference: $data['theme_preference'] ?? null,
+            experienceYears: isset($data['experience_years']) ? (int) $data['experience_years'] : null,
+            prices: array_values((array) ($data['prices'] ?? [])),
+            reviews: array_values((array) ($data['reviews'] ?? [])),
+            workSchedule: $data['work_schedule'] ?? null,
+            serviceArea: $data['service_area'] ?? null,
         );
     }
 
@@ -51,6 +65,11 @@ readonly class ProjectData
             'city' => $this->city,
             'portfolio_link' => $this->portfolioLink,
             'theme_preference' => $this->themePreference,
+            'experience_years' => $this->experienceYears,
+            'prices' => $this->prices,
+            'reviews' => $this->reviews,
+            'work_schedule' => $this->workSchedule,
+            'service_area' => $this->serviceArea,
         ];
     }
 }

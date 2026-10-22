@@ -42,7 +42,7 @@ class AnalyticsTest extends TestCase
         {
             public function __construct(private readonly string|\Throwable $result) {}
 
-            public function generate(string $prompt): string
+            public function generate(string $prompt, string $model, int $timeout = 60, int $maxTokens = 2000): string
             {
                 if ($this->result instanceof \Throwable) {
                     throw $this->result;

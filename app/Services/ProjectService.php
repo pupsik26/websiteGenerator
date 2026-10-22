@@ -6,49 +6,169 @@ use App\DTO\ProjectData;
 use App\Enums\AnalyticsEventType;
 use App\Enums\ProjectStatus;
 use App\Enums\ProjectTheme;
+use App\Enums\SiteTier;
+use App\Exceptions\PhotoProcessingException;
+use App\Exceptions\TierLimitException;
 use App\Jobs\GenerateSiteJob;
 use App\Models\Project;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 readonly class ProjectService
 {
-    public function __construct(private AnalyticsService $analytics) {}
+    public function __construct(
+        private AnalyticsService $analytics,
+        private TierService $tiers,
+        private PhotoService $photos,
+    ) {}
 
     /**
-     * Создает запись проекта и запускает фоновую генерацию.
+     * Создает запись проекта и запускает фоновую генерацию на текущем уровне пользователя.
+     *
+     * @param  array{master?: ?UploadedFile, works?: list<UploadedFile>}  $photoFiles  Загруженные фото (платные уровни)
+     *
+     * @throws TierLimitException Достигнут лимит сайтов уровня
+     * @throws PhotoProcessingException Фото не удалось обработать
      */
-    public function createProject(ProjectData $data, User $user): Project
+    public function createProject(ProjectData $data, User $user, array $photoFiles = []): Project
     {
-        $theme = ($data->themePreference ? ProjectTheme::tryFrom($data->themePreference) : null)
-            ?? ProjectTheme::MIDNIGHT;
+        $tier = $this->tiers->userTier($user);
+        $settings = $this->tiers->settings($tier);
+        $theme = $this->resolveTheme($data->themePreference, $settings->themes);
 
-        $project = Project::create([
-            'user_id' => $user->id,
-            'slug' => $this->generateUniqueSlug($data->nameNiche),
-            'raw_data' => $data->toArray(),
-            'theme' => $theme,
-            'layout' => $this->getDefaultLayout(),
-            'status' => ProjectStatus::PENDING,
-            'is_premium' => false,
-        ]);
+        $project = DB::transaction(function () use ($data, $user, $tier, $settings, $theme, $photoFiles): Project {
+            // Блокируем строку пользователя, чтобы два одновременных запроса не обошли лимит сайтов
+            User::whereKey($user->id)->lockForUpdate()->first();
+
+            if ($this->tiers->sitesUsed($user) >= $settings->maxSites) {
+                throw TierLimitException::sitesLimit($settings->maxSites);
+            }
+
+            $stored = $settings->allowsPhotos()
+                ? $this->photos->storeProjectPhotos($user->id, $photoFiles['master'] ?? null, array_slice($photoFiles['works'] ?? [], 0, $settings->maxWorkPhotos()))
+                : null;
+
+            return Project::create([
+                'user_id' => $user->id,
+                'slug' => $this->generateUniqueSlug($data->nameNiche),
+                'raw_data' => $data->toArray(),
+                'theme' => $theme,
+                'layout' => $this->getDefaultLayout(),
+                'status' => ProjectStatus::PENDING,
+                'tier' => $tier,
+                'photos' => $stored,
+            ]);
+        });
 
         Log::info('Проект создан и отправлен в очередь', [
             'project_id' => $project->id,
             'slug' => $project->slug,
             'user_id' => $user->id,
             'theme' => $theme->value,
+            'tier' => $tier->value,
         ]);
 
-        $this->analytics->record(AnalyticsEventType::PROJECT_CREATED, $user, $project, ['theme' => $theme->value]);
+        $this->analytics->record(AnalyticsEventType::PROJECT_CREATED, $user, $project, ['theme' => $theme->value, 'tier' => $tier->value]);
 
+        $this->dispatchGeneration($project);
+
+        return $project->fresh();
+    }
+
+    /**
+     * Повторная генерация сайта на его уровне по тем же данным. Считается в лимит повторов;
+     * сайт с упавшей генерацией перезапускается бесплатно (готового результата у него не было).
+     *
+     * @throws TierLimitException
+     */
+    public function regenerate(Project $project): Project
+    {
+        $user = $project->user;
+
+        if (! $this->tiers->userTier($user)->isAtLeast($project->tier)) {
+            throw TierLimitException::subscriptionEnded();
+        }
+
+        return $this->restart($project, $project->tier);
+    }
+
+    /**
+     * Улучшение: перегенерация на текущем (более высоком) уровне пользователя по тем же данным.
+     * Считается в лимит повторов, обновляет projects.tier и пишет событие site_upgraded.
+     *
+     * @throws TierLimitException
+     */
+    public function upgrade(Project $project): Project
+    {
+        $userTier = $this->tiers->userTier($project->user);
+
+        if ($userTier->rank() <= $project->tier->rank()) {
+            throw TierLimitException::alreadyAtTier();
+        }
+
+        $previousTier = $project->tier;
+        $project = $this->restart($project, $userTier);
+
+        $this->analytics->record(AnalyticsEventType::SITE_UPGRADED, $project->user, $project, [
+            'from' => $previousTier->value,
+            'to' => $userTier->value,
+        ]);
+
+        return $project;
+    }
+
+    /**
+     * Сбросить сайт в ожидание и поставить генерацию на уровне $tier
+     */
+    private function restart(Project $project, SiteTier $tier): Project
+    {
+        $limit = $this->tiers->settings($this->tiers->userTier($project->user))->maxRegenerations;
+
+        $project = DB::transaction(function () use ($project, $tier, $limit): Project {
+            $locked = Project::whereKey($project->id)->lockForUpdate()->firstOrFail();
+            $isFreeRetry = $locked->isFailed();
+
+            if (! $isFreeRetry && $locked->regenerations_count >= $limit) {
+                throw TierLimitException::regenerationsLimit($limit);
+            }
+
+            $locked->update([
+                'tier' => $tier,
+                'status' => ProjectStatus::PENDING,
+                'generation_error' => null,
+                'regenerations_count' => $locked->regenerations_count + ($isFreeRetry ? 0 : 1),
+            ]);
+
+            return $locked;
+        });
+
+        $this->dispatchGeneration($project);
+
+        return $project;
+    }
+
+    private function dispatchGeneration(Project $project): void
+    {
         // Адрес сайта фиксируем сейчас, в веб-запросе: route() берёт домен, на который пришла
         // заявка (актуальный адрес ngrok при локальной разработке). Воркер очереди читает
         // APP_URL один раз при старте и после смены адреса выдал бы старую ссылку.
         GenerateSiteJob::dispatch($project, route('site.show', $project->slug));
+    }
 
-        return $project->fresh();
+    /**
+     * Тема из формы, если она доступна на уровне. «ИИ подберёт» и недоступные темы временно заменяются
+     * первой темой уровня; при выборе ИИ итоговую тему запишет задача генерации.
+     *
+     * @param  list<string>  $allowed
+     */
+    private function resolveTheme(?string $preference, array $allowed): ProjectTheme
+    {
+        $theme = $preference && in_array($preference, $allowed, true) ? ProjectTheme::tryFrom($preference) : null;
+
+        return $theme ?? ProjectTheme::tryFrom($allowed[0] ?? '') ?? ProjectTheme::MIDNIGHT;
     }
 
     /**
