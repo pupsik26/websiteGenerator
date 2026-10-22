@@ -50,7 +50,7 @@
 
     <div class="form-group">
         <label>Выберите тему дизайна *</label>
-        <div class="theme-selector">
+        <div class="theme-selector" id="themeSelector">
             @foreach($themes as $index => $theme)
                 @php $ui = $theme->uiData(); @endphp
                 <label class="theme-option">
@@ -62,6 +62,53 @@
             @endforeach
         </div>
     </div>
+
+    {{-- Расширенные данные: показываются только если уровень пользователя это позволяет (miniapp.js получает /api/form-settings) --}}
+    <section class="extra" id="extraFields" hidden>
+        <div class="extra-head">
+            <h3>Расширенные данные</h3>
+            <span class="tier-badge" id="tierBadge"></span>
+        </div>
+        <p class="extra-hint">Необязательно. Чем больше данных, тем богаче получится сайт.</p>
+
+        <div class="form-group" data-feature="experience" hidden>
+            <label>Стаж, лет</label>
+            <input type="number" name="experience_years" min="0" max="60" inputmode="numeric" placeholder="10">
+        </div>
+
+        <div class="form-group" data-feature="prices" hidden>
+            <label>Цены «от …» (до 6 услуг)</label>
+            <div class="rows" id="priceRows"></div>
+            <button type="button" class="add-row" id="addPrice">Добавить цену</button>
+        </div>
+
+        <div class="form-group" data-feature="reviews" hidden>
+            <label>Отзывы клиентов (до 3)</label>
+            <div class="rows" id="reviewRows"></div>
+            <button type="button" class="add-row" id="addReview">Добавить отзыв</button>
+        </div>
+
+        <div class="form-group" data-feature="coverage" hidden>
+            <label>График работы</label>
+            <input type="text" name="work_schedule" maxlength="255" placeholder="Пн-Сб 9:00-20:00">
+        </div>
+
+        <div class="form-group" data-feature="coverage" hidden>
+            <label>Район выезда</label>
+            <input type="text" name="service_area" maxlength="255" placeholder="Москва и область">
+        </div>
+
+        <div class="form-group" data-feature="photos" hidden>
+            <label>Ваше фото</label>
+            <input type="file" name="master_photo" accept="image/jpeg,image/png,image/webp">
+        </div>
+
+        <div class="form-group" data-feature="photos" hidden>
+            <label>Фото ваших работ (<span id="workPhotosLimit">до 6</span>)</label>
+            <input type="file" name="work_photos" accept="image/jpeg,image/png,image/webp" multiple>
+            <p class="field-hint">JPG, PNG или WebP, до <span id="photoSizeLimit">8</span> МБ каждое</p>
+        </div>
+    </section>
 </form>
 
 {{-- Экран загрузки --}}
