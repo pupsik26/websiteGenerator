@@ -271,7 +271,10 @@ document.addEventListener('DOMContentLoaded', () => {
             .then((response) => (response.ok ? response.json() : null))
             .then((loaded) => {
                 if (!loaded) return;
-                if (!tier) renderTierSelector(loaded.available_tiers ?? [], loaded.tier);
+                if (!tier) {
+                    renderTierSelector(loaded.available_tiers ?? [], loaded.tier);
+                    renderShowcase(formShowcase, loaded.showcase);
+                }
                 applySettings(loaded);
             })
             .catch(() => {});
@@ -431,6 +434,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const profileView = document.getElementById('profileView');
     const profileSummary = document.getElementById('profileSummary');
     const siteList = document.getElementById('siteList');
+    const tiersShowcase = document.getElementById('tiersShowcase');
+    const formShowcase = document.getElementById('formShowcase');
+    const tiersInfoLink = document.getElementById('tiersInfoLink');
     const POLL_INTERVAL_MS = 4000;
 
     let activeTab = 'create';
@@ -458,17 +464,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 ? `Подписка закончилась ${formatDate(sub.ends_at)}, уровень ещё действует в льготный период`
                 : `Подписка действует до ${formatDate(sub.ends_at)}`;
             lines.push(el('p', 'summary-line', text));
-        }
-
-        const options = profile.billing?.payments_enabled ? profile.billing.options : [];
-
-        if (options.length) {
-            const buy = el('div', 'summary-buy');
-            options.forEach((option) => {
-                const label = option.is_upgrade ? 'Улучшить до' : 'Купить';
-                buy.append(makeButton(`${label} «${option.label}» · ${option.price} ⭐ в месяц`, 'btn-primary', () => buyTier(option)));
-            });
-            lines.push(buy);
         }
 
         profileSummary.replaceChildren(head, ...lines);
@@ -553,6 +548,43 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    // Карточки тарифов (профиль и форма): данные целиком с сервера, кнопка оплаты вызывает buyTier
+    const renderShowcase = (container, showcase) => {
+        if (!container || !showcase?.cards) return;
+
+        const grid = el('div', 'tier-cards');
+        showcase.cards.forEach((card) => {
+            const box = el('article', 'tier-card' + (card.is_current ? ' is-current' : ''));
+            const head = el('div', 'tier-card-head');
+            head.append(el('b', 'tier-card-name', card.label), el('span', 'tier-card-price', card.price_label));
+            box.append(head);
+            if (card.is_current) box.append(el('span', 'tier-current', 'Ваш уровень'));
+            box.append(el('p', 'tier-card-tagline', card.tagline));
+
+            card.features.forEach((feature) => {
+                const row = el('p', 'tier-feature' + (feature.included ? '' : ' is-off'));
+                row.append(el('span', 'tier-feature-mark', feature.included ? '✓' : '✕'));
+                const text = el('span', 'tier-feature-text', feature.text);
+                if (feature.is_new) text.append(el('span', 'tier-new', 'новое'));
+                row.append(text);
+                box.append(row);
+            });
+
+            box.append(el('p', 'tier-card-tagline', card.limits));
+
+            if (card.purchase === 'buy' || card.purchase === 'upgrade') {
+                const verb = card.purchase === 'upgrade' ? `Улучшить до «${card.label}»` : `Купить «${card.label}»`;
+                box.append(makeButton(`${verb} · ${card.price} ⭐ в месяц`, 'btn-primary', () => buyTier(card)));
+            } else if (card.purchase === 'soon') {
+                box.append(el('p', 'tier-soon', 'Оплата скоро появится'));
+            }
+
+            grid.append(box);
+        });
+
+        container.replaceChildren(el('h3', 'tiers-title', 'Тарифы'), grid);
+    };
+
     // Повтор и улучшение: запрос, затем перерисовка из свежего профиля
     const runAction = async (project, action, payload = null) => {
         const response = await fetch(`/api/projects/${project.id}/${action}`, {
@@ -612,6 +644,12 @@ document.addEventListener('DOMContentLoaded', () => {
         top.append(el('h3', 'site-name', project.name), el('span', 'status status-' + project.status_color, project.status_label));
         card.append(top, el('p', 'site-meta', `Вид сайта: ${project.visible_tier_label}`));
 
+        if (project.status === 'completed') {
+            card.append(project.is_indexed
+                ? el('p', 'site-index is-indexed', '✓ Индексируется в поиске')
+                : el('p', 'site-index', 'Не индексируется — доступно на сложном уровне'));
+        }
+
         if (project.status === 'completed') card.append(renderViews(project.views));
 
         if (project.url) {
@@ -660,6 +698,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const renderProfile = (profile) => {
         renderSummary(profile);
+        renderShowcase(tiersShowcase, profile.showcase);
         currentTier = profile.tier;
         hasGenerating = profile.has_generating;
 
@@ -733,6 +772,11 @@ document.addEventListener('DOMContentLoaded', () => {
         } else if (activeTab === 'profile') {
             loadProfile();
         }
+    });
+
+    tiersInfoLink?.addEventListener('click', () => {
+        formShowcase.hidden = !formShowcase.hidden;
+        tiersInfoLink.textContent = formShowcase.hidden ? 'Что даёт каждый уровень' : 'Скрыть сравнение уровней';
     });
 
     tabs.hidden = false;

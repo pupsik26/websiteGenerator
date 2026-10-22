@@ -26,7 +26,7 @@ return [
 
     /*
     | Параметры уровней.
-    |  - max_photos: всего фото; одно из них фото мастера, остальные фото работ (6 из 7);
+    |  - max_photos: всего фото; одно из них фото мастера, остальные фото работ (средний 3 из 4, сложный 7 из 8);
     |  - ai_model: модель по провайдеру ИИ (services.ai.provider);
     |  - ai_timeout: таймаут запроса к ИИ, секунды (с IAM-токеном должен укладываться в таймаут GenerateSiteJob, 120 с);
     |  - max_services: сколько строк услуг можно ввести (и показать на сайте) на уровне; минимум всегда 1;
@@ -65,7 +65,7 @@ return [
             'ai_max_tokens' => 3000,
             'themes' => ['midnight', 'sunset', 'forest', 'lavender', 'mono', 'ocean'],
             'ai_theme' => false,
-            'max_photos' => 7,
+            'max_photos' => 4,
             'max_services' => 5,
             'variants' => true,
             'seo' => false,
@@ -83,7 +83,7 @@ return [
             'ai_max_tokens' => 4000,
             'themes' => ['midnight', 'sunset', 'forest', 'lavender', 'mono', 'ocean'],
             'ai_theme' => true,
-            'max_photos' => 7,
+            'max_photos' => 8,
             'max_services' => 8,
             'variants' => true,
             'seo' => true,

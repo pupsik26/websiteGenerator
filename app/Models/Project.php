@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Storage;
  * @property SiteTier $tier
  * @property int $regenerations_count
  * @property array{master?: string|null, works?: list<string>}|null $photos
+ * @property-read string $url
  */
 class Project extends Model
 {
@@ -330,7 +331,7 @@ class Project extends Model
     }
 
     /**
-     * Ссылки на фото работ; пусто, если фото нет или они не доступны на видимом уровне
+     * Ссылки на фото работ: не больше, чем разрешает видимый уровень; пусто, если фото нет или они не доступны
      *
      * @return list<string>
      */
@@ -340,10 +341,13 @@ class Project extends Model
             return [];
         }
 
-        return array_values(array_map(
+        $limit = app(TierService::class)->settings($this->visibleTier())->maxWorkPhotos();
+        $paths = array_values(array_filter((array) ($this->photos['works'] ?? []), 'is_string'));
+
+        return array_map(
             fn (string $path) => Storage::disk('public')->url($path),
-            array_filter((array) ($this->photos['works'] ?? []), 'is_string'),
-        ));
+            array_slice($paths, 0, $limit),
+        );
     }
 
     /**

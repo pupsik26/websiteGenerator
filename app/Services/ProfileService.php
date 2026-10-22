@@ -16,7 +16,7 @@ readonly class ProfileService
     /** За сколько последних дней показывать просмотры на платных уровнях */
     public const int VIEWS_DAYS = 14;
 
-    public function __construct(private TierService $tiers, private BillingService $billing) {}
+    public function __construct(private TierService $tiers, private BillingService $billing, private TierShowcaseService $showcase) {}
 
     /**
      * Профиль пользователя. Пользователя в базе может ещё не быть (не создавал сайтов): тогда профиль пустой.
@@ -46,6 +46,7 @@ readonly class ProfileService
                 'payments_enabled' => $this->billing->paymentsEnabled(),
                 'options' => $this->purchaseOptions($user),
             ],
+            'showcase' => $this->showcase->build($user),
             'limits' => [
                 'sites_used' => $user ? $this->tiers->sitesUsed($user) : 0,
                 'sites_max' => $settings->maxSites,
@@ -143,6 +144,7 @@ readonly class ProfileService
             'tier_label' => $project->tier->label(),
             'visible_tier' => $visible->value,
             'visible_tier_label' => $visible->label(),
+            'is_indexed' => $project->isCompleted() && $this->tiers->settings($visible)->seo,
             'views' => $views,
             'regenerations' => [
                 'used' => $project->regenerations_count,

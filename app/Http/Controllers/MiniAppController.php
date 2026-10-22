@@ -6,14 +6,16 @@ use App\Enums\ProjectTheme;
 use App\Enums\SiteBlock;
 use App\Enums\SiteTier;
 use App\Http\Middleware\ValidateTelegramInitData;
+use App\Models\User;
 use App\Services\TierService;
+use App\Services\TierShowcaseService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class MiniAppController extends Controller
 {
-    public function __construct(private readonly TierService $tierService) {}
+    public function __construct(private readonly TierService $tierService, private readonly TierShowcaseService $showcase) {}
 
     public function index(): View
     {
@@ -63,6 +65,7 @@ class MiniAppController extends Controller
             'max_work_photos' => $settings->maxWorkPhotos(),
             'max_photo_kb' => (int) config('billing.photos.max_file_kb', 8192),
             'max_reviews' => 3,
+            'showcase' => $this->showcase->build(User::where('telegram_id', (int) ($telegramUser['id'] ?? 0))->first()),
         ]);
     }
 

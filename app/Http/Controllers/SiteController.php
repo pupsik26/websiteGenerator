@@ -20,7 +20,10 @@ class SiteController extends Controller
                 $this->analytics->recordView($project, $request->userAgent());
             }
 
-            return response()->view('site.show', compact('project'));
+            // Индексируются только сайты сложного уровня; остальным запрет и в заголовке
+            return response()
+                ->view('site.show', compact('project'))
+                ->header('X-Robots-Tag', $project->hasSeoMeta() ? 'index,follow' : 'noindex,nofollow');
         }
 
         // Ссылку могли открыть раньше, чем закончилась генерация:

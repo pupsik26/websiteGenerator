@@ -30,6 +30,9 @@
         <div class="tier-selector" id="tierSelector" role="radiogroup" aria-label="Уровень сайта"></div>
     </div>
 
+    <button type="button" class="link-button" id="tiersInfoLink">Что даёт каждый уровень</button>
+    <div class="tiers-box" id="formShowcase" hidden></div>
+
     <div class="form-group">
         <label>Ваше имя *</label>
         <input type="text" name="name" maxlength="100" placeholder="Иван" autocomplete="given-name" required>
@@ -120,7 +123,7 @@
         </div>
 
         <div class="form-group" data-feature="photos" hidden>
-            <label>Фото ваших работ (<span id="workPhotosLimit">до 6</span>)</label>
+            <label>Фото ваших работ (<span id="workPhotosLimit">до 3</span>)</label>
             <input type="file" name="work_photos" accept="image/jpeg,image/png,image/webp" multiple>
             <p class="field-hint">JPG, PNG или WebP, до <span id="photoSizeLimit">8</span> МБ каждое</p>
         </div>
@@ -132,6 +135,7 @@
 <section id="profileView" hidden>
     <div class="profile-summary" id="profileSummary"></div>
     <div class="site-list" id="siteList"></div>
+    <div class="tiers-box" id="tiersShowcase"></div>
 </section>
 
 {{-- Экран загрузки --}}

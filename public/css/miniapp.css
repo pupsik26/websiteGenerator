@@ -480,3 +480,129 @@ body {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+/* Карточки тарифов */
+.link-button {
+    display: block;
+    margin: 0 0 16px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 14px;
+    color: var(--tg-theme-link-color, #3390ec);
+    cursor: pointer;
+}
+
+.tiers-box {
+    margin-bottom: 16px;
+}
+
+.tiers-box[hidden] {
+    display: none;
+}
+
+#tiersShowcase {
+    margin-top: 24px;
+}
+
+.tiers-title {
+    margin: 0 0 12px;
+    font-size: 18px;
+}
+
+.tier-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
+}
+
+.tier-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--tg-theme-hint-color, #e0e0e0);
+    border-radius: 12px;
+    background: var(--tg-theme-secondary-bg-color, #f5f5f5);
+}
+
+.tier-card.is-current {
+    border: 2px solid var(--tg-theme-button-color, #3390ec);
+}
+
+.tier-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.tier-card-name {
+    font-size: 17px;
+}
+
+.tier-card-price,
+.tier-card-tagline {
+    margin: 0;
+    font-size: 13px;
+    color: var(--tg-theme-hint-color, #888);
+}
+
+.tier-current {
+    align-self: flex-start;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    color: var(--tg-theme-button-text-color, #fff);
+    background: var(--tg-theme-button-color, #3390ec);
+}
+
+.tier-feature {
+    display: flex;
+    gap: 8px;
+    margin: 0;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.tier-feature-mark {
+    flex: none;
+    color: #2e9e4f;
+}
+
+.tier-feature.is-off {
+    color: var(--tg-theme-hint-color, #888);
+}
+
+.tier-feature.is-off .tier-feature-mark {
+    color: inherit;
+}
+
+.tier-new {
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 6px;
+    font-size: 11px;
+    white-space: nowrap;
+    color: var(--tg-theme-button-color, #3390ec);
+    border: 1px solid currentColor;
+}
+
+.tier-soon {
+    margin: 0;
+    font-size: 13px;
+    text-align: center;
+    color: var(--tg-theme-hint-color, #888);
+}
+
+.site-index {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--tg-theme-hint-color, #888);
+}
+
+.site-index.is-indexed {
+    color: #2e9e4f;
+}
