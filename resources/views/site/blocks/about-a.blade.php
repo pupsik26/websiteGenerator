@@ -6,7 +6,7 @@
 <section class="about">
     <div class="container about-content">
         @if($photo)
-            <img src="{{ $photo }}" alt="{{ $project->raw_data['name_niche'] }}" class="about-avatar" width="120" height="120" loading="lazy">
+            <img src="{{ $photo }}" alt="{{ $project->displayName() }}" class="about-avatar" width="120" height="120" loading="lazy">
         @endif
         <h2 class="section-title">{{ $project->ai_content['about']['title'] }}</h2>
         <p>{{ $project->ai_content['about']['text'] }}</p>

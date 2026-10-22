@@ -4,7 +4,7 @@
     <div class="container hero-split-grid">
         <div class="hero-text">
             <div class="badge">
-                {{ $project->raw_data['name_niche'] }}
+                {{ $project->displayName() }}
             </div>
 
             <h1>{{ $project->ai_content['hero']['headline'] }}</h1>
@@ -17,7 +17,7 @@
 
         @if($photo)
             <div class="hero-media">
-                <img src="{{ $photo }}" alt="{{ $project->raw_data['name_niche'] }}" class="hero-photo" width="480" height="560">
+                <img src="{{ $photo }}" alt="{{ $project->displayName() }}" class="hero-photo" width="480" height="560">
             </div>
         @endif
     </div>

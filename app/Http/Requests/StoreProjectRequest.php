@@ -2,11 +2,14 @@
 
 namespace App\Http\Requests;
 
+use App\DTO\ProjectData;
 use App\DTO\TierSettings;
 use App\Enums\ProjectTheme;
 use App\Enums\SiteBlock;
+use App\Enums\SiteTier;
 use App\Http\Middleware\ValidateTelegramInitData;
 use App\Services\TierService;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -34,19 +37,52 @@ class StoreProjectRequest extends FormRequest
         }
 
         return [
-            ...$this->baseRules($themes),
+            'tier' => ['nullable', 'string', Rule::in($this->allowedTierValues())],
+            ...$this->baseRules($themes, $settings),
             ...$this->paidRules($settings),
         ];
     }
 
     /**
-     * Настройки уровня, на котором пользователь создаёт сайт (по подтверждённому Telegram ID)
+     * Максимальный уровень пользователя (по подтверждённому Telegram ID)
+     */
+    public function userTier(): SiteTier
+    {
+        return app(TierService::class)->userTierByTelegramId((int) $this->telegramUser()['id']);
+    }
+
+    /**
+     * Уровень, на котором создаётся сайт: выбранный в форме, если он не выше уровня пользователя,
+     * иначе (не выбран или недопустим) максимальный уровень пользователя. Недопустимый выбор
+     * дополнительно отклоняет правило tier.
+     */
+    public function selectedTier(): SiteTier
+    {
+        $userTier = $this->userTier();
+        $requested = SiteTier::tryFrom((string) $this->input('tier'));
+
+        return $requested !== null && $userTier->isAtLeast($requested) ? $requested : $userTier;
+    }
+
+    /**
+     * Настройки выбранного уровня: по ним строятся темы, платные поля и лимит услуг
      */
     public function tierSettings(): TierSettings
     {
-        $tiers = app(TierService::class);
+        return app(TierService::class)->settings($this->selectedTier());
+    }
 
-        return $tiers->settings($tiers->userTierByTelegramId((int) $this->telegramUser()['id']));
+    /**
+     * Значения уровней, которые пользователь вправе выбрать (не выше своего)
+     *
+     * @return list<string>
+     */
+    private function allowedTierValues(): array
+    {
+        return array_map(
+            fn (SiteTier $tier) => $tier->value,
+            app(TierService::class)->availableTiers($this->userTier()),
+        );
     }
 
     /**
@@ -54,11 +90,12 @@ class StoreProjectRequest extends FormRequest
      *
      * @param  list<string>  $themes
      */
-    private function baseRules(array $themes): array
+    private function baseRules(array $themes, TierSettings $settings): array
     {
         return [
-            'name_niche' => ['required', 'string', 'max:255'],
-            'services' => ['required', 'string', 'max:1000'],
+            'name' => ['required', 'string', 'max:100'],
+            'niche' => ['required', 'string', 'max:150'],
+            'services' => ['required', 'string', 'max:1000', $this->servicesCountRule($settings->maxServices)],
             'phone' => ['required', 'string', 'max:20', 'regex:/^[\+]?[0-9\s\-\(\)]+$/'],
             // Telegram-ник (@username) или номер телефона для WhatsApp
             'messenger' => ['nullable', 'string', 'max:100', 'regex:/^(@?[A-Za-z][A-Za-z0-9_]{4,31}|\+?[0-9\s\-\(\)]{7,20})$/'],
@@ -66,6 +103,22 @@ class StoreProjectRequest extends FormRequest
             'portfolio_link' => ['nullable', 'url:http,https', 'max:255'],
             'theme_preference' => ['nullable', 'string', Rule::in($themes)],
         ];
+    }
+
+    /**
+     * В поле услуг должна быть хотя бы одна услуга и не больше лимита выбранного уровня
+     */
+    private function servicesCountRule(int $max): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($max): void {
+            $count = count(ProjectData::parseServices((string) $value));
+
+            if ($count === 0) {
+                $fail('Укажите хотя бы одну услугу');
+            } elseif ($count > $max) {
+                $fail("На выбранном уровне можно указать не больше {$max} услуг через запятую");
+            }
+        };
     }
 
     /**
@@ -124,8 +177,13 @@ class StoreProjectRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'name_niche.required' => 'Укажите имя и сферу деятельности',
-            'name_niche.max' => 'Имя и сфера не должны превышать 255 символов',
+            'tier.in' => 'Выбранный уровень сайта вам недоступен',
+
+            'name.required' => 'Укажите ваше имя',
+            'name.max' => 'Имя не должно превышать 100 символов',
+
+            'niche.required' => 'Укажите сферу деятельности',
+            'niche.max' => 'Сфера деятельности не должна превышать 150 символов',
 
             'services.required' => 'Укажите хотя бы одну услугу',
             'services.max' => 'Описание услуг не должно превышать 1000 символов',
@@ -149,6 +207,7 @@ class StoreProjectRequest extends FormRequest
 
             'prices.max' => 'Можно указать не больше 6 цен',
             'prices.*.service.required' => 'Укажите название услуги для каждой цены',
+            'prices.*.service.max' => 'Название услуги в цене не должно превышать 100 символов',
             'prices.*.price_from.required' => 'Укажите цену «от» для каждой услуги',
             'prices.*.price_from.integer' => 'Цена указывается целым числом',
 
@@ -177,7 +236,9 @@ class StoreProjectRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'name_niche' => 'имя и сфера деятельности',
+            'tier' => 'уровень сайта',
+            'name' => 'имя',
+            'niche' => 'сфера деятельности',
             'services' => 'услуги',
             'phone' => 'телефон',
             'messenger' => 'мессенджер',

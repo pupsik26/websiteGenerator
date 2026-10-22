@@ -9,6 +9,7 @@ enum AnalyticsEventType: string
     case SITE_GENERATED = 'site_generated';
     case GENERATION_FAILED = 'generation_failed';
     case SITE_UPGRADED = 'site_upgraded';
+    case SITE_DOWNGRADED = 'site_downgraded';
     case PAYMENT_SUCCEEDED = 'payment_succeeded';
     case SUBSCRIPTION_RENEWED = 'subscription_renewed';
     case SUBSCRIPTION_EXPIRED = 'subscription_expired';
@@ -24,6 +25,7 @@ enum AnalyticsEventType: string
             self::SITE_GENERATED => 'Сгенерированные сайты',
             self::GENERATION_FAILED => 'Ошибки генерации',
             self::SITE_UPGRADED => 'Улучшенные сайты',
+            self::SITE_DOWNGRADED => 'Сайты с пониженным уровнем',
             self::PAYMENT_SUCCEEDED => 'Оплаты',
             self::SUBSCRIPTION_RENEWED => 'Автопродления подписок',
             self::SUBSCRIPTION_EXPIRED => 'Истёкшие подписки',

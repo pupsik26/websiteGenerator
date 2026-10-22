@@ -36,6 +36,7 @@ readonly class ProfileService
         return [
             'tier' => $tier->value,
             'tier_label' => $tier->label(),
+            'available_tiers' => $this->tierOptions($tier),
             'subscription' => $subscription ? [
                 'ends_at' => $subscription->current_period_end->toIso8601String(),
                 'is_active' => $subscription->isActive() && ! $subscription->isPeriodEnded(),
@@ -53,6 +54,19 @@ readonly class ProfileService
             'has_generating' => $projects->contains(fn (Project $project) => ! $project->status->isFinal()),
             'projects' => $this->cards($projects->all(), $tier),
         ];
+    }
+
+    /**
+     * Уровни, которые пользователь вправе выбрать для сайта: все не выше его уровня, от низшего к высшему
+     *
+     * @return list<array{tier: string, label: string}>
+     */
+    private function tierOptions(SiteTier $userTier): array
+    {
+        return array_map(
+            fn (SiteTier $tier) => ['tier' => $tier->value, 'label' => $tier->label()],
+            $this->tiers->availableTiers($userTier),
+        );
     }
 
     /**
@@ -111,11 +125,16 @@ readonly class ProfileService
         $left = max(0, $limit - $project->regenerations_count);
         $hasAccess = $userTier->isAtLeast($project->tier);
         $upgradeTo = $userTier->rank() > $project->tier->rank() ? $userTier : null;
+        $canSwitch = $project->status->isFinal() && ($project->isFailed() || $left > 0);
+        $tierChoices = array_values(array_filter(
+            $this->tierOptions($userTier),
+            fn (array $option) => $option['tier'] !== $project->tier->value,
+        ));
         $visible = SiteTier::min($project->tier, $userTier);
 
         return [
             'id' => $project->id,
-            'name' => (string) ($project->raw_data['name_niche'] ?? $project->slug),
+            'name' => $project->displayName() ?: $project->slug,
             'status' => $project->status->value,
             'status_label' => $project->status->label(),
             'status_color' => $project->status->color(),
@@ -134,7 +153,10 @@ readonly class ProfileService
                 'can_open' => $project->isCompleted(),
                 'can_retry' => $project->isFailed() && $hasAccess,
                 'can_regenerate' => $project->isCompleted() && $hasAccess && $left > 0,
-                'can_upgrade' => $upgradeTo !== null && $project->status->isFinal() && ($project->isFailed() || $left > 0),
+                'can_upgrade' => $upgradeTo !== null && $canSwitch,
+                'can_change_tier' => $canSwitch && $tierChoices !== [],
+                'tier_choices' => $tierChoices,
+                'change_tier_is_free' => $project->isFailed(),
                 'upgrade_to' => $upgradeTo?->value,
                 'upgrade_to_label' => $upgradeTo?->label(),
                 'upgrade_hint' => $this->upgradeHint($project, $userTier, $upgradeTo, $left),

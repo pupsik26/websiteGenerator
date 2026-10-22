@@ -44,8 +44,18 @@ document.addEventListener('DOMContentLoaded', () => {
     const themeSelector = document.getElementById('themeSelector');
     const priceRows = document.getElementById('priceRows');
     const reviewRows = document.getElementById('reviewRows');
-    const addPriceButton = document.getElementById('addPrice');
+    const priceEmpty = document.getElementById('priceEmpty');
+    const servicesField = form.querySelector('[name="services"]');
+    const tierGroup = document.getElementById('tierGroup');
+    const tierSelector = document.getElementById('tierSelector');
     const addReviewButton = document.getElementById('addReview');
+
+    const el = (tag, className, text) => {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    };
 
     // Уровень пользователя и лимиты; до ответа сервера считаем, что платных полей нет
     let settings = null;
@@ -57,7 +67,6 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     function updateAddButtons() {
-        addPriceButton.hidden = priceRows.children.length >= (settings?.max_prices ?? 6);
         addReviewButton.hidden = reviewRows.children.length >= (settings?.max_reviews ?? 3);
     }
 
@@ -83,11 +92,6 @@ document.addEventListener('DOMContentLoaded', () => {
         updateAddButtons();
     };
 
-    const addPriceRow = () => addRow(priceRows, [
-        makeInput({ type: 'text', 'data-field': 'service', maxlength: '100', placeholder: 'Услуга' }),
-        makeInput({ type: 'number', 'data-field': 'price_from', min: '0', inputmode: 'numeric', placeholder: 'Цена от, ₽' }),
-    ], settings?.max_prices ?? 6);
-
     const addReviewRow = () => {
         const text = document.createElement('textarea');
         text.setAttribute('data-field', 'text');
@@ -101,8 +105,54 @@ document.addEventListener('DOMContentLoaded', () => {
         ], settings?.max_reviews ?? 3);
     };
 
-    addPriceButton.addEventListener('click', addPriceRow);
     addReviewButton.addEventListener('click', addReviewRow);
+
+    // Услуги из поля: через запятую, точку с запятой или с новой строки
+    const parseServices = (text) => text.split(/[,;\n]+/).map((item) => item.trim()).filter((item) => item !== '');
+    const serviceKey = (name) => name.replace(/\s+/g, ' ').toLowerCase();
+
+    // Введённые цены по ключу услуги: переживают правку списка услуг
+    const enteredPrices = new Map();
+
+    // Строка цены на каждую услугу из поля «услуги»; название только для чтения
+    const renderPriceRows = () => {
+        const limit = settings?.max_services ?? 4;
+        const seen = new Set();
+        const services = parseServices(servicesField.value).filter((name) => {
+            const key = serviceKey(name);
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        }).slice(0, limit);
+
+        priceEmpty.hidden = services.length > 0;
+
+        priceRows.replaceChildren(...services.map((name) => {
+            const row = el('div', 'price-row');
+            row.dataset.service = name;
+
+            const input = makeInput({ type: 'number', 'data-field': 'price_from', min: '0', inputmode: 'numeric', placeholder: 'Цена от, ₽', 'aria-label': `Цена от для услуги ${name}` });
+            input.value = enteredPrices.get(serviceKey(name)) ?? '';
+            input.addEventListener('input', () => enteredPrices.set(serviceKey(name), input.value));
+
+            row.append(el('span', 'price-service', name), input);
+            return row;
+        }));
+    };
+
+    // Подпись и подсказка про число услуг на выбранном уровне
+    const renderServicesHint = () => {
+        const limit = settings?.max_services ?? 4;
+        document.getElementById('servicesLabel').textContent = limit > 4 ? `До ${limit} ключевых услуг` : `${limit} ключевые услуги`;
+        document.getElementById('servicesHint').textContent = `Не больше ${limit} услуг на этом уровне. Сейчас указано: ${parseServices(servicesField.value).length}.`;
+    };
+
+    renderServicesHint();
+
+    servicesField.addEventListener('input', () => {
+        renderServicesHint();
+        renderPriceRows();
+    });
 
     // Темы по уровню; для сложного уровня добавляется «ИИ подберёт»
     const renderThemes = (themes, withAi) => {
@@ -143,6 +193,8 @@ document.addEventListener('DOMContentLoaded', () => {
         settings = loaded;
 
         renderThemes(loaded.themes, loaded.ai_theme);
+        renderServicesHint();
+        renderPriceRows();
 
         const features = {
             experience: loaded.experience,
@@ -168,15 +220,37 @@ document.addEventListener('DOMContentLoaded', () => {
         updateAddButtons();
     };
 
-    // Не получилось загрузить уровень: форма остаётся простой, создать сайт всё равно можно
-    fetch('/api/form-settings', {
-        headers: { 'Accept': 'application/json', 'X-Telegram-Init-Data': tg.initData },
-    })
-        .then((response) => (response.ok ? response.json() : null))
-        .then((loaded) => {
-            if (loaded) applySettings(loaded);
+    // Выбор уровня сайта: только если доступно больше одного, по умолчанию максимальный
+    const renderTierSelector = (tiers, selected) => {
+        tierGroup.hidden = tiers.length < 2;
+        tierSelector.replaceChildren(...tiers.map((tier) => {
+            const label = el('label', 'tier-option');
+            const input = makeInput({ type: 'radio', name: 'tier', value: tier.tier });
+            input.checked = tier.tier === selected;
+            input.addEventListener('change', () => loadSettings(tier.tier));
+            label.append(input, el('span', '', tier.label));
+            return label;
+        }));
+    };
+
+    // Настройки формы под уровень (без аргумента — максимальный уровень пользователя).
+    // Не получилось загрузить: форма остаётся простой, создать сайт всё равно можно
+    function loadSettings(tier = null) {
+        const query = tier ? `?tier=${encodeURIComponent(tier)}` : '';
+
+        return fetch('/api/form-settings' + query, {
+            headers: { 'Accept': 'application/json', 'X-Telegram-Init-Data': tg.initData },
         })
-        .catch(() => {});
+            .then((response) => (response.ok ? response.json() : null))
+            .then((loaded) => {
+                if (!loaded) return;
+                if (!tier) renderTierSelector(loaded.available_tiers ?? [], loaded.tier);
+                applySettings(loaded);
+            })
+            .catch(() => {});
+    }
+
+    loadSettings();
 
     // Строки цен и отзывов уходят как prices[0][service]; полностью пустые строки пропускаются
     const collectRows = (container, prefix, fieldNames, body) => {
@@ -214,7 +288,17 @@ document.addEventListener('DOMContentLoaded', () => {
             const years = getVal('experience_years');
             if (years !== '') body.append('experience_years', years);
         }
-        if (settings.prices) collectRows(priceRows, 'prices', ['service', 'price_from'], body);
+        if (!tierGroup.hidden) body.append('tier', settings.tier);
+        if (settings.prices) {
+            let index = 0;
+            priceRows.querySelectorAll('.price-row').forEach((row) => {
+                const price = row.querySelector('[data-field="price_from"]').value.trim();
+                if (price === '') return;
+                body.append(`prices[${index}][service]`, row.dataset.service);
+                body.append(`prices[${index}][price_from]`, price);
+                index++;
+            });
+        }
         if (settings.reviews) collectRows(reviewRows, 'reviews', ['author', 'text'], body);
         if (settings.coverage) {
             ['work_schedule', 'service_area'].forEach((name) => {
@@ -242,7 +326,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (isSubmitting) return;
 
         const data = {
-            name_niche: getVal('name_niche'),
+            name: getVal('name'),
+            niche: getVal('niche'),
             services: getVal('services'),
             phone: getVal('phone'),
             city: getVal('city'),
@@ -251,8 +336,14 @@ document.addEventListener('DOMContentLoaded', () => {
             theme_preference: getVal('theme_preference') || 'midnight',
         };
 
-        if (!data.name_niche || !data.services || !data.phone || !data.city) {
+        if (!data.name || !data.niche || !data.services || !data.phone || !data.city) {
             tg.showAlert('Пожалуйста, заполните все обязательные поля');
+            return;
+        }
+
+        const servicesLimit = settings?.max_services ?? 4;
+        if (parseServices(data.services).length > servicesLimit) {
+            tg.showAlert(`На выбранном уровне можно указать не больше ${servicesLimit} услуг через запятую`);
             return;
         }
 
@@ -315,13 +406,6 @@ document.addEventListener('DOMContentLoaded', () => {
     let currentTier = null;
 
     const authHeaders = { 'Accept': 'application/json', 'X-Telegram-Init-Data': tg.initData };
-
-    const el = (tag, className, text) => {
-        const node = document.createElement(tag);
-        if (className) node.className = className;
-        if (text !== undefined) node.textContent = text;
-        return node;
-    };
 
     const formatDate = (iso) => new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -436,8 +520,12 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     // Повтор и улучшение: запрос, затем перерисовка из свежего профиля
-    const runAction = async (project, action) => {
-        const response = await fetch(`/api/projects/${project.id}/${action}`, { method: 'POST', headers: authHeaders });
+    const runAction = async (project, action, payload = null) => {
+        const response = await fetch(`/api/projects/${project.id}/${action}`, {
+            method: 'POST',
+            headers: payload ? { ...authHeaders, 'Content-Type': 'application/json' } : authHeaders,
+            body: payload ? JSON.stringify(payload) : undefined,
+        });
         const result = await response.json().catch(() => ({}));
 
         if (response.status === 429) throw new Error('Слишком много запросов. Попробуйте через минуту.');
@@ -446,16 +534,42 @@ document.addEventListener('DOMContentLoaded', () => {
         await loadProfile();
     };
 
-    const confirmAction = (project, action, question) => {
+    const confirmAction = (project, action, question, payload = null) => {
         tg.showConfirm(question, async (agreed) => {
             if (!agreed) return;
             try {
-                await runAction(project, action);
+                await runAction(project, action, payload);
             } catch (error) {
                 tg.showAlert('Ошибка: ' + error.message);
                 loadProfile();
             }
         });
+    };
+
+    // Панель смены уровня: любой доступный уровень, включая понижение («попробовать на средней»)
+    const renderTierChange = (project) => {
+        const can = project.actions;
+        const panel = el('div', 'tier-change');
+
+        const select = document.createElement('select');
+        select.setAttribute('aria-label', 'Новый уровень сайта');
+        can.tier_choices.forEach((choice) => {
+            const option = el('option', '', choice.label);
+            option.value = choice.tier;
+            select.append(option);
+        });
+        if (can.upgrade_to) select.value = can.upgrade_to;
+
+        const cost = can.change_tier_is_free
+            ? 'Повтор не будет засчитан: прошлая генерация не удалась.'
+            : `Сайт будет создан заново по тем же данным и займёт один повтор: останется ${project.regenerations.left - 1} из ${project.regenerations.max}.`;
+
+        panel.append(select, el('p', 'site-hint', cost), makeButton('Применить', 'btn-primary', () => {
+            const label = select.options[select.selectedIndex].textContent;
+            confirmAction(project, 'tier', `Пересоздать сайт на уровне «${label}»? ${cost}`, { tier: select.value });
+        }));
+
+        return panel;
     };
 
     const renderCard = (project) => {
@@ -490,12 +604,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 () => confirmAction(project, 'regenerate', `Перегенерировать сайт? Это займёт один из повторов, останется ${project.regenerations.left - 1}.`),
             ));
         }
-        if (can.can_upgrade) {
-            actions.append(makeButton(`Улучшить до «${can.upgrade_to_label}»`, 'btn-secondary', () => confirmAction(
-                project,
-                'upgrade',
-                `Улучшить сайт до уровня «${can.upgrade_to_label}»? Он будет создан заново по тем же данным и займёт один повтор.`,
-            )));
+        if (can.can_change_tier) {
+            actions.append(makeButton('Сменить уровень', 'btn-secondary', () => {
+                const open = card.querySelector('.tier-change');
+                if (open) {
+                    open.remove();
+                    return;
+                }
+                actions.after(renderTierChange(project));
+            }));
         }
 
         if (actions.children.length) card.append(actions);
@@ -529,7 +646,14 @@ document.addEventListener('DOMContentLoaded', () => {
     function schedulePoll() {
         stopPolling();
         if (activeTab !== 'profile' || document.hidden || !hasGenerating) return;
-        pollTimer = setTimeout(() => loadProfile(), POLL_INTERVAL_MS);
+        pollTimer = setTimeout(() => {
+            // Пока открыта панель смены уровня, не перерисовываем карточки: панель пропала бы под пальцем
+            if (siteList.querySelector('.tier-change')) {
+                schedulePoll();
+                return;
+            }
+            loadProfile();
+        }, POLL_INTERVAL_MS);
     }
 
     async function loadProfile() {

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\DTO\ProjectData;
 use App\Enums\ProjectStatus;
 use App\Enums\ProjectTheme;
 use App\Enums\SiteBlock;
@@ -98,6 +99,30 @@ class Project extends Model
     public function visibleTier(): SiteTier
     {
         return $this->visibleTierMemo ??= app(TierService::class)->visibleTier($this);
+    }
+
+    /**
+     * Имя владельца. Для старых проектов (поле name_niche) берётся из разбора старого значения.
+     */
+    public function ownerName(): string
+    {
+        return ProjectData::resolveNameAndNiche($this->raw_data)[0];
+    }
+
+    /**
+     * Сфера деятельности; у старых проектов без разделителя пустая
+     */
+    public function niche(): string
+    {
+        return ProjectData::resolveNameAndNiche($this->raw_data)[1];
+    }
+
+    /**
+     * Имя и сфера одной строкой («Иван, ремонт стиральных машин») для заголовков и alt
+     */
+    public function displayName(): string
+    {
+        return implode(', ', array_filter([$this->ownerName(), $this->niche()], fn (string $part) => $part !== ''));
     }
 
     /**
@@ -315,7 +340,7 @@ class Project extends Model
 
         return is_string($title) && trim($title) !== ''
             ? trim($title)
-            : ($this->raw_data['name_niche'] ?? '').' | Официальный сайт';
+            : $this->displayName().' | Официальный сайт';
     }
 
     /**

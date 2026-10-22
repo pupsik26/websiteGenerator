@@ -2,6 +2,7 @@
 
 namespace App\Exceptions;
 
+use App\Enums\SiteTier;
 use Illuminate\Http\JsonResponse;
 use RuntimeException;
 
@@ -23,6 +24,16 @@ class TierLimitException extends RuntimeException
     public static function alreadyAtTier(): self
     {
         return new self('Сайт уже создан на вашем текущем уровне, улучшать нечего.');
+    }
+
+    public static function sameTier(): self
+    {
+        return new self('Сайт уже создан на этом уровне. Выберите другой уровень.');
+    }
+
+    public static function tierUnavailable(SiteTier $tier): self
+    {
+        return new self("Уровень «{$tier->label()}» вам недоступен: он выше вашего текущего уровня.");
     }
 
     public static function subscriptionEnded(): self

@@ -24,14 +24,26 @@
 </div>
 
 <form id="createForm">
-    <div class="form-group">
-        <label>Ваше имя и сфера деятельности *</label>
-        <input type="text" name="name_niche" placeholder="Иван, ремонт стиральных машин" required>
+    {{-- Выбор уровня сайта: показывается, только если пользователю доступно больше одного уровня --}}
+    <div class="form-group" id="tierGroup" hidden>
+        <label>Уровень сайта</label>
+        <div class="tier-selector" id="tierSelector" role="radiogroup" aria-label="Уровень сайта"></div>
     </div>
 
     <div class="form-group">
-        <label>4 ключевые услуги (через запятую) *</label>
+        <label>Ваше имя *</label>
+        <input type="text" name="name" maxlength="100" placeholder="Иван" autocomplete="given-name" required>
+    </div>
+
+    <div class="form-group">
+        <label>Сфера деятельности *</label>
+        <input type="text" name="niche" maxlength="150" placeholder="Ремонт стиральных машин" required>
+    </div>
+
+    <div class="form-group">
+        <label><span id="servicesLabel">4 ключевые услуги</span> (через запятую) *</label>
         <textarea name="services" rows="3" placeholder="Замена подшипника, устранение течи, чистка фильтра, установка" required></textarea>
+        <p class="field-hint" id="servicesHint"></p>
     </div>
 
     <div class="form-group">
@@ -83,9 +95,10 @@
         </div>
 
         <div class="form-group" data-feature="prices" hidden>
-            <label>Цены «от …» (до 6 услуг)</label>
+            <label>Цены «от …»</label>
+            <p class="field-hint">Услуги берутся из поля выше. Укажите цену там, где хотите её показать.</p>
             <div class="rows" id="priceRows"></div>
-            <button type="button" class="add-row" id="addPrice">Добавить цену</button>
+            <p class="field-hint" id="priceEmpty">Сначала укажите услуги через запятую.</p>
         </div>
 
         <div class="form-group" data-feature="reviews" hidden>

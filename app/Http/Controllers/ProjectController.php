@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\DTO\ProjectData;
+use App\Http\Requests\ChangeTierRequest;
 use App\Http\Requests\ProjectActionRequest;
 use App\Http\Requests\StoreProjectRequest;
 use App\Models\Project;
@@ -37,7 +38,7 @@ class ProjectController extends Controller
         $project = $this->projectService->createProject($projectData, $user, [
             'master' => $request->file('master_photo'),
             'works' => array_values($request->file('work_photos', [])),
-        ]);
+        ], $request->selectedTier());
 
         // Запрос к Telegram API — после отправки ответа, чтобы Mini App не ждала его
         dispatch(fn () => app(TelegramService::class)->sendGeneratingMessage($telegramUserId))
@@ -66,6 +67,16 @@ class ProjectController extends Controller
     public function upgrade(ProjectActionRequest $request, Project $project): JsonResponse
     {
         $project = $this->projectService->upgrade($project);
+
+        return response()->json(['success' => true, 'project' => $this->profileService->card($project)]);
+    }
+
+    /**
+     * Смена уровня сайта на любой доступный пользователю (вверх или вниз) с перегенерацией
+     */
+    public function changeTier(ChangeTierRequest $request, Project $project): JsonResponse
+    {
+        $project = $this->projectService->changeTier($project, $request->targetTier());
 
         return response()->json(['success' => true, 'project' => $this->profileService->card($project)]);
     }

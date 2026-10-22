@@ -75,6 +75,16 @@ class TierService
     }
 
     /**
+     * Уровни, из которых пользователь может выбрать для сайта: все не выше его уровня, от низшего к высшему
+     *
+     * @return list<SiteTier>
+     */
+    public function availableTiers(SiteTier $userTier): array
+    {
+        return array_values(array_filter(SiteTier::cases(), fn (SiteTier $tier) => $userTier->isAtLeast($tier)));
+    }
+
+    /**
      * Уровень пользователя по подтверждённому Telegram ID (пользователя в базе может ещё не быть)
      */
     public function userTierByTelegramId(int $telegramId): SiteTier
