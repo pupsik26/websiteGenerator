@@ -65,6 +65,9 @@ enum SiteIcon: string
     case MESSAGE_CIRCLE = 'message-circle';
     case FOLDER = 'folder';
     case MAP_PIN = 'map-pin';
+    case CHEVRON_LEFT = 'chevron-left';
+    case CHEVRON_RIGHT = 'chevron-right';
+    case SEND = 'send';
 
     /**
      * Иконка для услуг, если ИИ вернул неизвестный ключ
@@ -89,7 +92,7 @@ enum SiteIcon: string
      */
     public function isForServices(): bool
     {
-        return ! in_array($this, [self::PHONE, self::MESSAGE_CIRCLE, self::FOLDER, self::MAP_PIN], true);
+        return ! in_array($this, [self::PHONE, self::MESSAGE_CIRCLE, self::FOLDER, self::MAP_PIN, self::CHEVRON_LEFT, self::CHEVRON_RIGHT, self::SEND], true);
     }
 
     /**

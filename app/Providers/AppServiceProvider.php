@@ -69,6 +69,15 @@ class AppServiceProvider extends ServiceProvider
 
         // Каждый проект — платный запрос к YandexGPT, поэтому лимит по пользователю Telegram:
         // 3 в минуту и 20 в сутки. Middleware telegram.initdata стоит раньше throttle.
+        // Заявки с публичных сайтов: мало с одного IP и ограниченный поток на один сайт
+        RateLimiter::for('site-lead', function (Request $request) {
+            return [
+                Limit::perMinute(2)->by('ip:'.$request->ip()),
+                Limit::perDay(10)->by('ip:'.$request->ip()),
+                Limit::perHour(30)->by('site:'.$request->route('slug')),
+            ];
+        });
+
         RateLimiter::for('create-project', function (Request $request) {
             $telegramUserId = $request->attributes->get(ValidateTelegramInitData::ATTRIBUTE)['id'] ?? null;
             $key = $telegramUserId ? 'tg:'.$telegramUserId : 'ip:'.$request->ip();

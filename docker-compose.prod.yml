@@ -40,7 +40,7 @@ services:
     # даём воркеру время дожить текущую задачу.
     queue:
         <<: *app
-        command: php artisan queue:work --tries=3 --sleep=3 --max-time=3600
+        command: php artisan queue:work --queue=high,default --tries=3 --sleep=3 --max-time=3600
         stop_grace_period: 150s
         depends_on:
             mysql:

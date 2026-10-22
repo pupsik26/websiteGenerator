@@ -10,12 +10,14 @@ enum SiteBlock: string
     case HERO = 'hero';
     case SERVICES = 'services';
     case ABOUT = 'about';
+    case STATS = 'stats';
     case PRICES = 'prices';
     case REVIEWS = 'reviews';
     case PROCESS = 'process';
     case FAQ = 'faq';
     case GALLERY = 'gallery';
     case COVERAGE = 'coverage';
+    case LEAD = 'lead';
     case CONTACTS = 'contacts';
 
     /** Вариант вёрстки по умолчанию (единственный на простом уровне) */
@@ -29,10 +31,33 @@ enum SiteBlock: string
     public function variants(): array
     {
         return match ($this) {
-            self::HERO => ['a', 'b', 'c'],
-            self::SERVICES, self::ABOUT, self::PRICES, self::REVIEWS, self::PROCESS, self::GALLERY => ['a', 'b'],
-            self::FAQ, self::COVERAGE, self::CONTACTS => ['a'],
+            self::HERO => ['a', 'b', 'c', 'd'],
+            self::GALLERY => ['a', 'b', 'c'],
+            self::SERVICES, self::ABOUT, self::PRICES, self::REVIEWS, self::PROCESS => ['a', 'b'],
+            self::STATS, self::FAQ, self::COVERAGE, self::LEAD, self::CONTACTS => ['a'],
         };
+    }
+
+    /**
+     * Варианты, доступные только на сложном уровне (флаг premium_variants в config/billing.php)
+     *
+     * @return list<string>
+     */
+    public function premiumVariants(): array
+    {
+        return match ($this) {
+            self::HERO => ['d'],
+            self::GALLERY => ['c'],
+            default => [],
+        };
+    }
+
+    /**
+     * Блок ставится системой (перед контактами), а не выбирается ИИ в layout
+     */
+    public function isPlacedBySystem(): bool
+    {
+        return $this === self::LEAD;
     }
 
     /**
@@ -68,6 +93,10 @@ enum SiteBlock: string
     {
         $keys = [];
         foreach (self::cases() as $block) {
+            if ($block->isPlacedBySystem()) {
+                continue;
+            }
+
             foreach ($block->variants() as $variant) {
                 $keys[] = $block->value.'-'.$variant;
             }

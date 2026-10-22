@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Storage;
  * @property SiteTier $tier
  * @property int $regenerations_count
  * @property array{master?: string|null, works?: list<string>}|null $photos
+ * @property-read string $url
  */
 class Project extends Model
 {
@@ -151,15 +152,15 @@ class Project extends Model
             [$name, $variant] = array_pad(explode('-', (string) $entry, 2), 2, null);
             $block = SiteBlock::tryFrom($name);
 
-            if (! $block || $block === SiteBlock::CONTACTS || isset($sections[$block->value])
+            if (! $block || $block === SiteBlock::CONTACTS || $block->isPlacedBySystem() || isset($sections[$block->value])
                 || ! $settings->allowsBlock($block) || ! $this->hasBlockData($block)) {
                 continue;
             }
 
             $sections[$block->value] = [
                 'name' => $block->value,
-                'variant' => $settings->variants && in_array($variant, $block->variants(), true)
-                    ? $variant
+                'variant' => $settings->allowsVariant($block, (string) $variant)
+                    ? (string) $variant
                     : SiteBlock::DEFAULT_VARIANT,
             ];
         }
@@ -171,6 +172,11 @@ class Project extends Model
             }
 
             $sections[$block->value] = ['name' => $block->value, 'variant' => SiteBlock::DEFAULT_VARIANT];
+        }
+
+        // Форма заявки ставится системой прямо перед контактами
+        if ($settings->allowsBlock(SiteBlock::LEAD)) {
+            $sections[SiteBlock::LEAD->value] = ['name' => SiteBlock::LEAD->value, 'variant' => SiteBlock::DEFAULT_VARIANT];
         }
 
         $sections[SiteBlock::CONTACTS->value] = ['name' => SiteBlock::CONTACTS->value, 'variant' => SiteBlock::DEFAULT_VARIANT];
@@ -185,6 +191,7 @@ class Project extends Model
     public function hasBlockData(SiteBlock $block): bool
     {
         return match ($block) {
+            SiteBlock::STATS => count($this->statsItems()) >= 2,
             SiteBlock::PRICES => $this->prices() !== [],
             SiteBlock::REVIEWS => $this->reviews() !== [],
             SiteBlock::PROCESS => $this->processSteps() !== [],
@@ -308,6 +315,63 @@ class Project extends Model
     }
 
     /**
+     * Крупные цифры блока «Счётчики»: стаж и необязательные «Выполнено проектов» и «Довольных клиентов».
+     * Только числа из формы, ИИ их не пишет. Пусто, если блок недоступен на видимом уровне.
+     *
+     * @return list<array{value: int, label: string}>
+     */
+    public function statsItems(): array
+    {
+        if (! app(TierService::class)->settings($this->visibleTier())->allowsBlock(SiteBlock::STATS)) {
+            return [];
+        }
+
+        $items = [];
+        $years = $this->experienceYears();
+
+        if ($years !== null) {
+            $items[] = ['value' => $years, 'label' => self::pluralWord($years, 'год опыта', 'года опыта', 'лет опыта')];
+        }
+
+        $done = $this->statNumber('projects_done');
+
+        if ($done !== null) {
+            $items[] = ['value' => $done, 'label' => self::pluralWord($done, 'выполненный проект', 'выполненных проекта', 'выполненных проектов')];
+        }
+
+        $clients = $this->statNumber('happy_clients');
+
+        if ($clients !== null) {
+            $items[] = ['value' => $clients, 'label' => self::pluralWord($clients, 'довольный клиент', 'довольных клиента', 'довольных клиентов')];
+        }
+
+        return $items;
+    }
+
+    private function statNumber(string $key): ?int
+    {
+        $value = $this->raw_data[$key] ?? null;
+
+        return is_numeric($value) && (int) $value > 0 ? (int) $value : null;
+    }
+
+    /**
+     * Форма слова по числу: 1 год, 3 года, 12 лет
+     */
+    private static function pluralWord(int $count, string $one, string $few, string $many): string
+    {
+        $lastTwo = $count % 100;
+        $last = $count % 10;
+
+        return match (true) {
+            $lastTwo >= 11 && $lastTwo <= 14 => $many,
+            $last === 1 => $one,
+            $last >= 2 && $last <= 4 => $few,
+            default => $many,
+        };
+    }
+
+    /**
      * Цена «от …» для вывода на сайте; 0 — «Бесплатно»
      */
     public function formatPrice(int $price): string
@@ -330,7 +394,7 @@ class Project extends Model
     }
 
     /**
-     * Ссылки на фото работ; пусто, если фото нет или они не доступны на видимом уровне
+     * Ссылки на фото работ: не больше, чем разрешает видимый уровень; пусто, если фото нет или они не доступны
      *
      * @return list<string>
      */
@@ -340,10 +404,13 @@ class Project extends Model
             return [];
         }
 
-        return array_values(array_map(
+        $limit = app(TierService::class)->settings($this->visibleTier())->maxWorkPhotos();
+        $paths = array_values(array_filter((array) ($this->photos['works'] ?? []), 'is_string'));
+
+        return array_map(
             fn (string $path) => Storage::disk('public')->url($path),
-            array_filter((array) ($this->photos['works'] ?? []), 'is_string'),
-        ));
+            array_slice($paths, 0, $limit),
+        );
     }
 
     /**

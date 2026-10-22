@@ -132,6 +132,10 @@ PART;
         }
 
         if ($settings->variants) {
+            if ($settings->premiumVariants) {
+                $rules[] = 'Премиум-варианты: hero-d (крупное фото мастера) выбирай для сфер, где важно личное доверие; gallery-c (карусель) подходит, когда работ много. Блок stats-a (счётчики с цифрами клиента) ставь после about, система скроет его, если цифр нет. Сами цифры не придумывай.';
+            }
+
             $rules[] = 'Поле layout — порядок блоков страницы и вариант вёрстки каждого блока. Допустимые значения: '
                 .implode(', ', $this->allowedLayoutKeys($settings)).'. Каждый блок максимум один раз, первым идёт hero, последним contacts. Блоки без данных система скроет сама.';
         }
@@ -167,7 +171,12 @@ PART;
     {
         return array_values(array_filter(
             SiteBlock::layoutKeys(),
-            fn (string $key) => $settings->allowsBlock(SiteBlock::from(explode('-', $key)[0])),
+            function (string $key) use ($settings): bool {
+                [$name, $variant] = explode('-', $key, 2);
+                $block = SiteBlock::from($name);
+
+                return $settings->allowsBlock($block) && $settings->allowsVariant($block, $variant);
+            },
         ));
     }
 

@@ -139,12 +139,28 @@ class ProjectFormTierTest extends TestCase
         $this->assertSame('image/jpeg', getimagesizefromstring(Storage::disk('public')->get($project->photos['works'][0]))['mime']);
     }
 
+    public function test_premium_allows_seven_work_photos_and_rejects_eight(): void
+    {
+        config(['billing.test_tier' => 'premium']);
+
+        $this->submit($this->paidPayload([
+            'master_photo' => UploadedFile::fake()->image('me.jpg'),
+            'work_photos' => array_map(fn ($i) => UploadedFile::fake()->image("w{$i}.jpg"), range(1, 7)),
+        ]))->assertOk();
+
+        $this->assertCount(7, Project::firstOrFail()->photos['works']);
+
+        $this->submit($this->paidPayload([
+            'work_photos' => array_map(fn ($i) => UploadedFile::fake()->image("w{$i}.jpg"), range(1, 8)),
+        ]))->assertStatus(422)->assertJsonValidationErrors('work_photos');
+    }
+
     public function test_photo_limits_and_types_are_enforced(): void
     {
         config(['billing.test_tier' => 'standard']);
 
         $this->submit($this->paidPayload([
-            'work_photos' => array_map(fn ($i) => UploadedFile::fake()->image("w{$i}.jpg"), range(1, 7)),
+            'work_photos' => array_map(fn ($i) => UploadedFile::fake()->image("w{$i}.jpg"), range(1, 4)),
         ]))->assertStatus(422)->assertJsonValidationErrors('work_photos');
 
         $this->submit($this->paidPayload([

@@ -6,10 +6,14 @@
     <title>{{ $project->seoTitle() }}</title>
     <meta name="description" content="{{ $project->seoDescription() }}">
     @if($project->hasSeoMeta())
+        <meta name="robots" content="index,follow">
+        <link rel="canonical" href="{{ $project->url }}">
         <meta property="og:type" content="website">
         <meta property="og:title" content="{{ $project->seoTitle() }}">
         <meta property="og:description" content="{{ $project->seoDescription() }}">
         <meta property="og:url" content="{{ $project->url }}">
+    @else
+        <meta name="robots" content="noindex,nofollow">
     @endif
 
     <!-- Динамические CSS-переменные из Enum -->
@@ -58,5 +62,6 @@
     {!! SiteIcon::PHONE->svg() !!}<span>Позвонить</span>
 </a>
 
+<script src="{{ asset('js/site.js') }}" defer></script>
 </body>
 </html>

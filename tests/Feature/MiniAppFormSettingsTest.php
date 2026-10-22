@@ -71,7 +71,7 @@ class MiniAppFormSettingsTest extends TestCase
             ->assertJsonPath('reviews', true)
             ->assertJsonPath('coverage', true)
             ->assertJsonPath('photos', true)
-            ->assertJsonPath('max_work_photos', 6)
+            ->assertJsonPath('max_work_photos', 3)
             ->assertJsonCount(6, 'themes');
     }
 

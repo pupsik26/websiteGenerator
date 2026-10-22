@@ -179,7 +179,7 @@ class SiteTest extends TestCase
         $sections = $project->fresh()->sections();
 
         $this->assertSame(
-            ['hero-b', 'prices-b', 'services-a', 'reviews-a', 'faq-a', 'about-b', 'process-a', 'coverage-a', 'contacts-a'],
+            ['hero-b', 'prices-b', 'services-a', 'reviews-a', 'faq-a', 'about-b', 'process-a', 'coverage-a', 'lead-a', 'contacts-a'],
             array_map(fn (array $section) => $section['name'].'-'.$section['variant'], $sections),
         );
     }
@@ -193,7 +193,7 @@ class SiteTest extends TestCase
 
         $names = array_column($project->fresh()->sections(), 'name');
 
-        $this->assertSame(['hero', 'services', 'about', 'prices', 'process', 'faq', 'contacts'], $names);
+        $this->assertSame(['hero', 'services', 'about', 'prices', 'process', 'faq', 'lead', 'contacts'], $names);
     }
 
     public function test_expired_subscription_shows_basic_site_with_watermark_and_no_paid_blocks(): void

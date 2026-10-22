@@ -26,11 +26,13 @@ return [
 
     /*
     | Параметры уровней.
-    |  - max_photos: всего фото; одно из них фото мастера, остальные фото работ (6 из 7);
+    |  - max_photos: всего фото; одно из них фото мастера, остальные фото работ (средний 3 из 4, сложный 7 из 8);
     |  - ai_model: модель по провайдеру ИИ (services.ai.provider);
     |  - ai_timeout: таймаут запроса к ИИ, секунды (с IAM-токеном должен укладываться в таймаут GenerateSiteJob, 120 с);
     |  - max_services: сколько строк услуг можно ввести (и показать на сайте) на уровне; минимум всегда 1;
     |  - blocks: платные блоки (hero, services, about, contacts доступны всегда);
+    |  - blocks.stats: счётчики; blocks.lead: форма «Оставить заявку» (заявки уходят владельцу в Telegram);
+    |  - premium_variants: премиум-варианты вёрстки (hero-d, карусель gallery-c);
     |  - variants: несколько вариантов вёрстки блоков, порядок и варианты подбирает ИИ;
     |  - seo: SEO-мета (title, description) от ИИ.
     */
@@ -51,7 +53,8 @@ return [
             'max_services' => 3,
             'variants' => false,
             'seo' => false,
-            'blocks' => ['prices' => false, 'reviews' => false, 'process' => false, 'faq' => false, 'gallery' => false, 'coverage' => false],
+            'blocks' => ['prices' => false, 'reviews' => false, 'process' => false, 'faq' => false, 'gallery' => false, 'coverage' => false, 'stats' => false, 'lead' => false],
+            'premium_variants' => false,
         ],
         'standard' => [
             'price' => (int) env('BILLING_PRICE_STANDARD', 2),
@@ -65,11 +68,12 @@ return [
             'ai_max_tokens' => 3000,
             'themes' => ['midnight', 'sunset', 'forest', 'lavender', 'mono', 'ocean'],
             'ai_theme' => false,
-            'max_photos' => 7,
+            'max_photos' => 4,
             'max_services' => 5,
             'variants' => true,
             'seo' => false,
-            'blocks' => ['prices' => true, 'reviews' => true, 'process' => true, 'faq' => true, 'gallery' => true, 'coverage' => true],
+            'blocks' => ['prices' => true, 'reviews' => true, 'process' => true, 'faq' => true, 'gallery' => true, 'coverage' => true, 'stats' => false, 'lead' => true],
+            'premium_variants' => false,
         ],
         'premium' => [
             'price' => (int) env('BILLING_PRICE_PREMIUM', 3),
@@ -83,11 +87,12 @@ return [
             'ai_max_tokens' => 4000,
             'themes' => ['midnight', 'sunset', 'forest', 'lavender', 'mono', 'ocean'],
             'ai_theme' => true,
-            'max_photos' => 7,
+            'max_photos' => 8,
             'max_services' => 8,
             'variants' => true,
             'seo' => true,
-            'blocks' => ['prices' => true, 'reviews' => true, 'process' => true, 'faq' => true, 'gallery' => true, 'coverage' => true],
+            'blocks' => ['prices' => true, 'reviews' => true, 'process' => true, 'faq' => true, 'gallery' => true, 'coverage' => true, 'stats' => true, 'lead' => true],
+            'premium_variants' => true,
         ],
     ],
 ];

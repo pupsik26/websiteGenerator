@@ -33,6 +33,11 @@ class GenerateSiteJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
+    /** Очередь сложного уровня: воркеры берут её раньше default (queue:work --queue=high,default) */
+    public const string QUEUE_HIGH = 'high';
+
+    public const string QUEUE_DEFAULT = 'default';
+
     public int $timeout = 120;
 
     public int $tries = 3;

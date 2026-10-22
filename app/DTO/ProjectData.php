@@ -21,6 +21,8 @@ readonly class ProjectData
         public array $reviews = [],
         public ?string $workSchedule = null,
         public ?string $serviceArea = null,
+        public ?int $projectsDone = null,
+        public ?int $happyClients = null,
     ) {}
 
     /**
@@ -51,6 +53,8 @@ readonly class ProjectData
             reviews: array_values((array) ($data['reviews'] ?? [])),
             workSchedule: $data['work_schedule'] ?? null,
             serviceArea: $data['service_area'] ?? null,
+            projectsDone: isset($data['projects_done']) ? (int) $data['projects_done'] : null,
+            happyClients: isset($data['happy_clients']) ? (int) $data['happy_clients'] : null,
         );
     }
 
@@ -72,6 +76,8 @@ readonly class ProjectData
             'reviews' => $this->reviews,
             'work_schedule' => $this->workSchedule,
             'service_area' => $this->serviceArea,
+            'projects_done' => $this->projectsDone,
+            'happy_clients' => $this->happyClients,
         ];
     }
 
