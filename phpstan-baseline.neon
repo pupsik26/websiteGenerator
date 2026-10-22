@@ -5,21 +5,3 @@ parameters:
 			identifier: property.nonObject
 			count: 1
 			path: app/Jobs/GenerateSiteJob.php
-
-		-
-			message: '#^Strict comparison using \=\=\= between string and App\\Enums\\ProjectStatus\:\:COMPLETED will always evaluate to false\.$#'
-			identifier: identical.alwaysFalse
-			count: 1
-			path: app/Models/Project.php
-
-		-
-			message: '#^Strict comparison using \=\=\= between string and App\\Enums\\ProjectStatus\:\:FAILED will always evaluate to false\.$#'
-			identifier: identical.alwaysFalse
-			count: 1
-			path: app/Models/Project.php
-
-		-
-			message: '#^Strict comparison using \=\=\= between string and App\\Enums\\ProjectStatus\:\:GENERATING will always evaluate to false\.$#'
-			identifier: identical.alwaysFalse
-			count: 1
-			path: app/Models/Project.php

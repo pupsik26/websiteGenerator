@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Storage;
  * @property array<string, mixed> $raw_data Данные формы
  * @property array<string, mixed>|null $ai_content Контент от ИИ
  * @property list<string> $layout
+ * @property ProjectStatus $status
  * @property SiteTier $tier
  * @property int $regenerations_count
  * @property array{master?: string|null, works?: list<string>}|null $photos
