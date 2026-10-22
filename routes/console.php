@@ -3,6 +3,7 @@
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\URL;
 use Telegram\Bot\Api;
 
@@ -107,3 +108,9 @@ Artisan::command('ngrok:sync {--api= : Адрес API агента ngrok, по �
 
     return 0;
 })->purpose('Подставить текущий адрес ngrok в APP_URL и перерегистрировать вебхук');
+
+// Ежедневная сводка владельцу. Нужен запущенный `php artisan schedule:work` (сервис scheduler в docker-compose.prod.yml)
+Schedule::command('stats:daily-report')
+    ->dailyAt((string) config('stats.daily_report_time'))
+    ->timezone((string) config('stats.timezone'))
+    ->withoutOverlapping();

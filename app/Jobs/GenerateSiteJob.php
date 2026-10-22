@@ -4,9 +4,11 @@ namespace App\Jobs;
 
 use App\Ai\Exceptions\AiGenerationException;
 use App\DTO\ProjectData;
+use App\Enums\AnalyticsEventType;
 use App\Enums\ProjectStatus;
 use App\Models\Project;
 use App\Services\AiService;
+use App\Services\AnalyticsService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -59,7 +61,7 @@ class GenerateSiteJob implements ShouldQueue
         ];
     }
 
-    public function handle(AiService $aiService): void
+    public function handle(AiService $aiService, AnalyticsService $analytics): void
     {
         $this->project->refresh();
 
@@ -99,6 +101,8 @@ class GenerateSiteJob implements ShouldQueue
             'status' => ProjectStatus::COMPLETED,
         ]);
 
+        $analytics->record(AnalyticsEventType::SITE_GENERATED, $this->project->user, $this->project);
+
         Log::info('Job: сайт успешно сгенерирован', [
             'project_id' => $this->project->id,
             'slug' => $this->project->slug,
@@ -129,6 +133,10 @@ class GenerateSiteJob implements ShouldQueue
         $this->project->update([
             'status' => ProjectStatus::FAILED,
             'generation_error' => mb_substr((string) $exception?->getMessage(), 0, 1000),
+        ]);
+
+        app(AnalyticsService::class)->record(AnalyticsEventType::GENERATION_FAILED, $this->project->user, $this->project, [
+            'error' => mb_substr((string) $exception?->getMessage(), 0, 200),
         ]);
 
         if ($chatId = $this->project->user?->telegram_id) {
