@@ -120,6 +120,17 @@ class Project extends Model
     }
 
     /**
+     * Пресет с эксклюзивным оформлением Pro (декор, композиция по паттерну, иллюстрация, шапка):
+     * только если видимый уровень даёт флаг pro_design. Иначе null, и сайт оформляется одним пресетом или темой.
+     */
+    public function proDesignPreset(): ?DesignPreset
+    {
+        $preset = $this->designPreset();
+
+        return $preset && app(TierService::class)->settings($this->visibleTier())->proDesign ? $preset : null;
+    }
+
+    /**
      * Имя владельца. Для старых проектов (поле name_niche) берётся из разбора старого значения.
      */
     public function ownerName(): string
@@ -133,6 +144,36 @@ class Project extends Model
     public function niche(): string
     {
         return ProjectData::resolveNameAndNiche($this->raw_data)[1];
+    }
+
+    /**
+     * Монограмма из первых букв имени (до двух): «Анна Соколова» → «АС», «Автосервис «Поршень»» → «АП»
+     */
+    public function monogram(): string
+    {
+        $words = preg_split('/\s+/u', trim((string) preg_replace('/[^\p{L}\s]/u', '', $this->ownerName() ?: $this->slug))) ?: [];
+        $letters = array_map(fn (string $word): string => mb_strtoupper(mb_substr($word, 0, 1)), array_filter($words));
+
+        return implode('', array_slice($letters, 0, 2)) ?: '•';
+    }
+
+    /**
+     * Favicon из монограммы в цветах пресета (data URI SVG); null, если у сайта нет оформления Pro
+     */
+    public function monogramFavicon(): ?string
+    {
+        $preset = $this->proDesignPreset();
+
+        if ($preset === null) {
+            return null;
+        }
+
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+            .'<rect width="64" height="64" rx="16" fill="'.$preset->colors['accent'].'"/>'
+            .'<text x="32" y="42" text-anchor="middle" font-family="Arial, sans-serif" font-size="26" font-weight="700" fill="'.$preset->colors['on_accent'].'">'
+            .htmlspecialchars($this->monogram(), ENT_XML1).'</text></svg>';
+
+        return 'data:image/svg+xml,'.rawurlencode($svg);
     }
 
     /**
@@ -157,6 +198,7 @@ class Project extends Model
      * На простом видимом уровне вариант всегда "a". Отбрасываются неизвестные блоки, блоки, не доступные на
      * видимом уровне, и блоки без данных. Блоки с данными, которых нет в layout, добавляются перед контактами.
      * Контакты выводятся всегда и стоят последними.
+     * На Pro с пресетом (pro_design) порядок и варианты берутся из паттерна пресета, а не из layout от ИИ.
      *
      * @return list<array{name: string, variant: string}>
      */
@@ -164,8 +206,10 @@ class Project extends Model
     {
         $settings = app(TierService::class)->settings($this->visibleTier());
         $sections = [];
+        $preset = $this->proDesignPreset();
+        $layout = $preset && $preset->pattern !== [] ? $this->patternLayout($preset->pattern) : ($this->layout ?: self::SECTIONS);
 
-        foreach ((array) ($this->layout ?: self::SECTIONS) as $entry) {
+        foreach ((array) $layout as $entry) {
             [$name, $variant] = array_pad(explode('-', (string) $entry, 2), 2, null);
             $block = SiteBlock::tryFrom($name);
 
@@ -207,6 +251,25 @@ class Project extends Model
     }
 
     /**
+     * Layout по паттерну пресета: блоки в порядке паттерна, вариант каждого выбирается из списка паттерна
+     * по ID проекта. Выбор стабилен для сайта, но у сайтов одной ниши получаются разные варианты.
+     *
+     * @param  array<string, list<string>>  $pattern
+     * @return list<string>
+     */
+    private function patternLayout(array $pattern): array
+    {
+        $layout = [];
+
+        foreach ($pattern as $block => $variants) {
+            $index = $variants === [] ? 0 : crc32($this->id.'-'.$block) % count($variants);
+            $layout[] = $block.'-'.($variants[$index] ?? SiteBlock::DEFAULT_VARIANT);
+        }
+
+        return $layout;
+    }
+
+    /**
      * Есть ли у блока данные для вывода. Цены, отзывы, график и район, фото — только из формы;
      * «как я работаю» и FAQ — от ИИ.
      */
@@ -218,6 +281,9 @@ class Project extends Model
             SiteBlock::REVIEWS => $this->reviews() !== [],
             SiteBlock::PROCESS => $this->processSteps() !== [],
             SiteBlock::FAQ => $this->faq() !== [],
+            SiteBlock::ADVANTAGES => $this->advantages() !== [],
+            SiteBlock::GUARANTEES => $this->guarantees() !== [],
+            SiteBlock::OFFER => $this->offer() !== null,
             SiteBlock::GALLERY => $this->workPhotoUrls() !== [],
             SiteBlock::COVERAGE => filled($this->raw_data['work_schedule'] ?? null) || filled($this->raw_data['service_area'] ?? null),
             default => true,
@@ -297,6 +363,40 @@ class Project extends Model
     public function faq(): array
     {
         return array_values((array) ($this->ai_content['faq'] ?? []));
+    }
+
+    /**
+     * «Почему выбирают меня» (пишет ИИ, тариф Pro)
+     *
+     * @return list<array{title: string, text: string}>
+     */
+    public function advantages(): array
+    {
+        return array_values((array) ($this->ai_content['advantages']['items'] ?? []));
+    }
+
+    /**
+     * Гарантии (пишет ИИ, тариф Pro)
+     *
+     * @return list<array{title: string, text: string}>
+     */
+    public function guarantees(): array
+    {
+        return array_values((array) ($this->ai_content['guarantees']['items'] ?? []));
+    }
+
+    /**
+     * Оффер для первого обращения (пишет ИИ, тариф Pro); null, если ИИ его не прислал
+     *
+     * @return array{title: string, text: string}|null
+     */
+    public function offer(): ?array
+    {
+        $offer = $this->ai_content['offer'] ?? null;
+
+        return is_array($offer) && filled($offer['title'] ?? null) && filled($offer['text'] ?? null)
+            ? ['title' => (string) $offer['title'], 'text' => (string) $offer['text']]
+            : null;
     }
 
     /**

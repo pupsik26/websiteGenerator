@@ -15,6 +15,8 @@ readonly class DesignPreset
      * @param  array{bg: string, text: string, accent: string, on_accent: string, cta: string, on_cta: string, card: string, muted: string, border: string}  $colors
      * @param  array{heading: string, body: string, heading_stack: string, body_stack: string, css: string|null}  $fonts
      * @param  array{radius: string, radius_btn: string, shadow: string, heading_weight: int}  $style
+     * @param  array<string, list<string>>  $pattern  Порядок блоков и допустимые варианты каждого (тариф Pro)
+     * @param  list<string>  $illustration  Иконки SiteIcon для иллюстрации ниши в hero
      */
     public function __construct(
         public string $key,
@@ -27,6 +29,10 @@ readonly class DesignPreset
         public string $styleKey,
         public array $style,
         public ProjectTheme $fallbackTheme,
+        public string $decor = '',
+        public string $patternKey = '',
+        public array $pattern = [],
+        public array $illustration = [],
     ) {}
 
     /**

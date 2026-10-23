@@ -11,10 +11,13 @@ enum SiteBlock: string
     case SERVICES = 'services';
     case ABOUT = 'about';
     case STATS = 'stats';
+    case ADVANTAGES = 'advantages';
+    case OFFER = 'offer';
     case PRICES = 'prices';
     case REVIEWS = 'reviews';
     case PROCESS = 'process';
     case FAQ = 'faq';
+    case GUARANTEES = 'guarantees';
     case GALLERY = 'gallery';
     case COVERAGE = 'coverage';
     case LEAD = 'lead';
@@ -31,23 +34,23 @@ enum SiteBlock: string
     public function variants(): array
     {
         return match ($this) {
-            self::HERO => ['a', 'b', 'c', 'd'],
+            self::HERO => ['a', 'b', 'c', 'd', 'e'],
             self::GALLERY => ['a', 'b', 'c'],
-            self::SERVICES, self::ABOUT, self::PRICES, self::REVIEWS, self::PROCESS => ['a', 'b'],
-            self::STATS, self::FAQ, self::COVERAGE, self::LEAD, self::CONTACTS => ['a'],
+            self::SERVICES, self::ABOUT, self::PRICES, self::REVIEWS, self::PROCESS => ['a', 'b', 'c'],
+            self::STATS, self::ADVANTAGES, self::OFFER, self::FAQ, self::GUARANTEES, self::COVERAGE, self::LEAD, self::CONTACTS => ['a'],
         };
     }
 
     /**
-     * Варианты, доступные только на сложном уровне (флаг premium_variants в config/billing.php)
+     * Варианты, доступные только на тарифе Pro (флаг premium_variants в config/billing.php)
      *
      * @return list<string>
      */
     public function premiumVariants(): array
     {
         return match ($this) {
-            self::HERO => ['d'],
-            self::GALLERY => ['c'],
+            self::HERO => ['d', 'e'],
+            self::GALLERY, self::SERVICES, self::ABOUT, self::PRICES, self::REVIEWS, self::PROCESS => ['c'],
             default => [],
         };
     }
@@ -73,7 +76,7 @@ enum SiteBlock: string
      */
     public function isWrittenByAi(): bool
     {
-        return in_array($this, [self::HERO, self::SERVICES, self::ABOUT, self::PROCESS, self::FAQ], true);
+        return in_array($this, [self::HERO, self::SERVICES, self::ABOUT, self::PROCESS, self::FAQ, self::ADVANTAGES, self::GUARANTEES, self::OFFER], true);
     }
 
     /**

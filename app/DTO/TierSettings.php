@@ -31,6 +31,7 @@ readonly class TierSettings
         public array $blocks = [],
         public bool $premiumVariants = false,
         public bool $designPresets = false,
+        public bool $proDesign = false,
     ) {}
 
     /**

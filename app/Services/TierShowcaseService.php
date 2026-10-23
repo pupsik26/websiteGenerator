@@ -114,11 +114,19 @@ readonly class TierShowcaseService
             $previous !== null && $settings->variants && ! $previous->variants,
         );
 
-        if ($settings->designPresets) {
-            $features[] = $this->feature('Дизайн под вашу нишу: цвета, шрифты, стиль', true, true);
-        } elseif ($settings->aiTheme) {
+        // Возможности Pro показываются и на младших тарифах (недоступными), чтобы было видно, чем Pro лучше
+        if ($settings->aiTheme && ! $settings->designPresets) {
             $features[] = $this->feature('ИИ подбирает тему под нишу', true, true);
+        } else {
+            $features[] = $this->feature('Дизайн под вашу нишу: цвета, шрифты, стиль', $settings->designPresets, $settings->designPresets);
         }
+
+        $features[] = $this->feature('Эксклюзивное оформление: декор, композиция под нишу, шапка с логотипом', $settings->proDesign, $settings->proDesign);
+        $features[] = $this->feature(
+            'Блоки «Почему выбирают меня», гарантии и предложение клиенту',
+            $settings->allowsBlock(SiteBlock::ADVANTAGES),
+            $settings->allowsBlock(SiteBlock::ADVANTAGES),
+        );
 
         $features[] = $this->feature(
             'Форма заявок в Telegram',
@@ -126,7 +134,7 @@ readonly class TierShowcaseService
             $previous !== null && ! $previous->allowsBlock(SiteBlock::LEAD),
         );
         $features[] = $this->feature(
-            'Счётчики, карусель, премиум-hero',
+            'Премиум-вёрстка: счётчики, карусель и выразительные варианты блоков',
             $settings->premiumVariants,
             $previous !== null && $settings->premiumVariants && ! $previous->premiumVariants,
         );

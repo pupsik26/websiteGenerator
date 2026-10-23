@@ -243,7 +243,7 @@ class SiteTest extends TestCase
             ->assertSee('--cta-color: #EC4899;', false)
             ->assertSee("--font-heading: 'Playfair Display', Georgia, 'Times New Roman', serif;", false)
             ->assertSee('css/fonts/elegant.css', false)
-            ->assertSee('<body data-style="soft">', false);
+            ->assertSee('<body data-style="soft" data-decor="petals">', false);
     }
 
     public function test_design_preset_is_hidden_when_visible_tier_drops_below_premium(): void
@@ -269,5 +269,73 @@ class SiteTest extends TestCase
             ->assertSee('--accent-color: '.ProjectTheme::OCEAN->colors()['accent'].';', false)
             ->assertDontSee('--cta-color', false)
             ->assertDontSee('data-style', false);
+    }
+
+    public function test_pro_design_takes_block_order_and_variants_from_preset_pattern(): void
+    {
+        config(['billing.test_tier' => 'premium']);
+        $project = $this->project(['tier' => SiteTier::PREMIUM, 'design_preset' => 'lawyer', 'theme' => ProjectTheme::MONO]);
+
+        $sections = $project->fresh()->sections();
+        $variants = array_column($sections, 'variant', 'name');
+
+        $this->assertSame(['hero', 'services', 'about', 'lead', 'contacts'], array_column($sections, 'name'));
+        $this->assertContains($variants['hero'], config('design_presets.patterns.trust.hero'));
+        $this->assertContains($variants['about'], config('design_presets.patterns.trust.about'));
+        $this->assertSame($sections, $project->fresh()->sections());
+        $this->get('/site/ivan-test')->assertSee('data-decor="lines"', false);
+    }
+
+    public function test_preset_pattern_and_decor_are_not_used_without_pro_design(): void
+    {
+        config(['billing.test_tier' => 'premium', 'billing.tiers.premium.pro_design' => false]);
+        $project = $this->project(['tier' => SiteTier::PREMIUM, 'design_preset' => 'lawyer', 'theme' => ProjectTheme::MONO]);
+
+        $this->assertSame(['hero', 'about', 'services', 'lead', 'contacts'], array_column($project->fresh()->sections(), 'name'));
+        $this->get('/site/ivan-test')
+            ->assertSee('<body data-style="classic">', false)
+            ->assertDontSee('data-decor', false);
+    }
+
+    public function test_pro_blocks_from_ai_are_shown_only_on_premium_visible_tier(): void
+    {
+        $project = $this->project(['tier' => SiteTier::PREMIUM]);
+        $project->update(['ai_content' => $project->ai_content + [
+            'advantages' => ['title' => 'Почему выбирают меня', 'items' => [
+                ['title' => 'Работаю сам', 'text' => 'Без субподрядчиков.'],
+                ['title' => 'Смета заранее', 'text' => 'Цена до начала работ.'],
+                ['title' => 'Убираю за собой', 'text' => 'Мусор вывожу сам.'],
+            ]],
+            'guarantees' => ['title' => 'Мои гарантии', 'items' => [
+                ['title' => 'Честная цена', 'text' => 'Не меняется по ходу работ.'],
+                ['title' => 'Исправлю недочёты', 'text' => 'Приеду и доделаю.'],
+            ]],
+            'offer' => ['title' => 'Обсудим ваш ремонт', 'text' => 'Позвоните, подскажу, с чего начать.'],
+        ]]);
+
+        config(['billing.test_tier' => 'premium']);
+        $this->get('/site/ivan-test')->assertSee('Смета заранее')->assertSee('Исправлю недочёты')->assertSee('Обсудим ваш ремонт');
+
+        config(['billing.test_tier' => 'standard']);
+        $this->get('/site/ivan-test')->assertDontSee('Смета заранее')->assertDontSee('Исправлю недочёты')->assertDontSee('Обсудим ваш ремонт');
+    }
+
+    public function test_pro_design_adds_header_with_monogram_and_favicon_only_on_premium(): void
+    {
+        $this->project([
+            'tier' => SiteTier::PREMIUM,
+            'design_preset' => 'lawyer',
+            'raw_data' => ['name' => 'Павел Строгов', 'niche' => 'юрист', 'services' => 'Консультация', 'phone' => '+79991234567', 'city' => 'Москва'],
+        ]);
+
+        config(['billing.test_tier' => 'premium']);
+        $this->get('/site/ivan-test')
+            ->assertSee('<span class="monogram" aria-hidden="true">ПС</span>', false)
+            ->assertSee('<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,', false);
+
+        config(['billing.test_tier' => 'standard']);
+        $this->get('/site/ivan-test')
+            ->assertDontSee('class="pro-header"', false)
+            ->assertDontSee('rel="icon"', false);
     }
 }

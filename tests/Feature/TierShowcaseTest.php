@@ -75,16 +75,19 @@ class TierShowcaseTest extends TestCase
         $this->assertContains('Без плашки бота', $texts($cards[1], true));
         $this->assertContains('Форма заявок в Telegram', $texts($cards[0], false));
         $this->assertContains('Форма заявок в Telegram', $texts($cards[1], true));
-        $this->assertContains('Счётчики, карусель, премиум-hero', $texts($cards[1], false));
-        $this->assertContains('Счётчики, карусель, премиум-hero', $texts($cards[2], true));
+        $this->assertContains('Премиум-вёрстка: счётчики, карусель и выразительные варианты блоков', $texts($cards[1], false));
+        $this->assertContains('Премиум-вёрстка: счётчики, карусель и выразительные варианты блоков', $texts($cards[2], true));
 
         $newOnPremium = array_column(array_filter($cards[2]['features'], fn (array $feature) => $feature['is_new']), 'text');
         $this->assertContains('Сайт виден в поиске: SEO-мета, og-теги', $newOnPremium);
-        $this->assertContains('Счётчики, карусель, премиум-hero', $newOnPremium);
+        $this->assertContains('Премиум-вёрстка: счётчики, карусель и выразительные варианты блоков', $newOnPremium);
         $this->assertContains('Дизайн под вашу нишу: цвета, шрифты, стиль', $newOnPremium);
         $this->assertNotContains('ИИ подбирает тему под нишу', array_column($cards[2]['features'], 'text'));
-        $this->assertNotContains('Дизайн под вашу нишу: цвета, шрифты, стиль', array_column($cards[0]['features'], 'text'));
-        $this->assertNotContains('Дизайн под вашу нишу: цвета, шрифты, стиль', array_column($cards[1]['features'], 'text'));
+        foreach (['Дизайн под вашу нишу: цвета, шрифты, стиль', 'Эксклюзивное оформление: декор, композиция под нишу, шапка с логотипом', 'Блоки «Почему выбирают меня», гарантии и предложение клиенту'] as $proFeature) {
+            $this->assertContains($proFeature, $newOnPremium);
+            $this->assertContains($proFeature, $texts($cards[0], false));
+            $this->assertContains($proFeature, $texts($cards[1], false));
+        }
         $this->assertNotContains('Форма заявок в Telegram', $newOnPremium);
         $this->assertNotContains('Всё из тарифа «Бизнес»', $newOnPremium);
     }
