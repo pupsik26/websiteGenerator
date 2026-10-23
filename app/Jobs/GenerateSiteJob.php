@@ -10,6 +10,7 @@ use App\Enums\ProjectTheme;
 use App\Models\Project;
 use App\Services\AiService;
 use App\Services\AnalyticsService;
+use App\Services\DesignPresetService;
 use App\Services\TierService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -68,7 +69,7 @@ class GenerateSiteJob implements ShouldQueue
         ];
     }
 
-    public function handle(AiService $aiService, AnalyticsService $analytics, TierService $tiers): void
+    public function handle(AiService $aiService, AnalyticsService $analytics, TierService $tiers, DesignPresetService $designPresets): void
     {
         $this->project->refresh();
 
@@ -107,14 +108,17 @@ class GenerateSiteJob implements ShouldQueue
         // Оформление, выбранное ИИ, живёт в колонках проекта, а не в ai_content
         $layout = $aiContent['layout'] ?? null;
         $theme = isset($aiContent['theme']) ? ProjectTheme::tryFrom($aiContent['theme']) : null;
-        unset($aiContent['layout'], $aiContent['theme']);
+        // Пресет есть только на уровне с design_presets и выбором «ИИ подберёт»; тема тогда — его fallback_theme,
+        // её покажем, если видимый уровень опустится ниже Pro. В остальных случаях старый пресет сбрасывается.
+        $designPreset = $designPresets->find($aiContent['design_preset'] ?? null);
+        unset($aiContent['layout'], $aiContent['theme'], $aiContent['design_preset']);
 
         $this->project->update(array_filter([
             'ai_content' => $aiContent,
             'status' => ProjectStatus::COMPLETED,
             'layout' => $layout,
-            'theme' => $theme,
-        ], fn ($value) => $value !== null));
+            'theme' => $designPreset ? $designPreset->fallbackTheme : $theme,
+        ], fn ($value) => $value !== null) + ['design_preset' => $designPreset?->key]);
 
         $analytics->record(AnalyticsEventType::SITE_GENERATED, $this->project->user, $this->project);
 
@@ -122,6 +126,7 @@ class GenerateSiteJob implements ShouldQueue
             'project_id' => $this->project->id,
             'slug' => $this->project->slug,
             'theme' => $this->project->theme->value,
+            'design_preset' => $this->project->design_preset,
         ]);
 
         // Отдельная задача с повторами: сбой связи с Telegram не должен терять ссылку на сайт

@@ -234,4 +234,35 @@ class ProfileTest extends TestCase
             ->assertJsonPath('tier', 'basic')
             ->assertJsonPath('projects.0.actions.can_retry', false);
     }
+
+    public function test_premium_site_card_offers_design_variants_with_current_marked(): void
+    {
+        $user = $this->user();
+        $this->subscribe($user, SiteTier::PREMIUM);
+        $this->project($user, [
+            'tier' => SiteTier::PREMIUM,
+            'raw_data' => ['name_niche' => 'Анна, маникюр', 'services' => 'Покрытие', 'phone' => '+79991234567', 'city' => 'Москва'],
+            'design_preset' => 'beauty',
+        ]);
+
+        $design = $this->profile()->assertOk()->json('projects.0.design');
+
+        $this->assertSame('beauty', $design['current']);
+        $this->assertSame('Нежный салон', $design['current_label']);
+        $this->assertGreaterThanOrEqual(3, count($design['options']));
+        $this->assertLessThanOrEqual(5, count($design['options']));
+        $this->assertSame(['beauty', true], [$design['options'][0]['key'], $design['options'][0]['is_current']]);
+        $this->assertContains('neutral', array_column($design['options'], 'key'));
+        $this->assertSame(['bg', 'text', 'accent', 'cta'], array_keys($design['options'][0]['colors']));
+        $this->assertSame('Playfair Display', $design['options'][0]['font']);
+    }
+
+    public function test_design_block_is_absent_below_premium_visible_tier(): void
+    {
+        $user = $this->user();
+        $this->subscribe($user, SiteTier::STANDARD);
+        $this->project($user, ['tier' => SiteTier::PREMIUM, 'design_preset' => 'beauty']);
+
+        $this->profile()->assertOk()->assertJsonPath('projects.0.design', null);
+    }
 }

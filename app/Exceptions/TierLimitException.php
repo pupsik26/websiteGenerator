@@ -46,6 +46,21 @@ class TierLimitException extends RuntimeException
         return new self('Сайт сейчас генерируется. Дождитесь завершения.');
     }
 
+    public static function designPresetsUnavailable(): self
+    {
+        return new self('Смена стиля доступна на тарифе «'.SiteTier::PREMIUM->label().'».');
+    }
+
+    public static function siteNotReady(): self
+    {
+        return new self('Стиль можно сменить, когда сайт готов.');
+    }
+
+    public static function unknownDesignPreset(): self
+    {
+        return new self('Такого стиля нет среди вариантов для этого сайта.');
+    }
+
     public function render(): JsonResponse
     {
         return response()->json(['success' => false, 'message' => $this->getMessage()], 422);

@@ -26,13 +26,15 @@ class AiService
     public function __construct(
         private readonly AiProviderInterface $aiProvider,
         private readonly LandingPromptBuilder $promptBuilder,
+        private readonly DesignPresetService $designPresets,
     ) {}
 
     /**
      * Сгенерировать контент сайта на уровне $settings->tier. Модель, таймаут и лимит токенов берутся из настроек уровня.
      *
      * Возвращает hero, services, about и по уровню: process, faq, seo. Ключи layout (список вида "hero-b")
-     * и theme (значение ProjectTheme) — это не контент, а оформление, их сохраняют в колонки проекта.
+     * theme (значение ProjectTheme) и design_preset (ключ config/design_presets.php) — это не контент,
+     * а оформление, их сохраняют в колонки проекта.
      *
      * @return array<string, mixed>
      *
@@ -144,6 +146,12 @@ class AiService
             }
         }
 
+        if ($this->promptBuilder->asksDesignPreset($input, $settings)) {
+            $extra['design_preset'] = $this->resolveDesignPreset($data['design_preset'] ?? null, $input);
+
+            return $extra;
+        }
+
         $theme = $data['theme'] ?? null;
 
         if ($settings->aiTheme && $input->themePreference === ProjectTheme::AI_CHOICE
@@ -152,6 +160,21 @@ class AiService
         }
 
         return $extra;
+    }
+
+    /**
+     * Ключ дизайн-пресета: ответ ИИ, если такой ключ есть в конфиге; иначе подбор по словам сферы и услуг;
+     * иначе пресет по умолчанию. Генерация из-за пресета не падает никогда.
+     */
+    private function resolveDesignPreset(mixed $key, ProjectData $input): string
+    {
+        $key = is_string($key) ? strtolower(trim($key)) : null;
+
+        if ($this->designPresets->find($key)) {
+            return $key;
+        }
+
+        return $this->designPresets->matchByNiche($this->designPresets->nicheText($input)) ?? $this->designPresets->default()->key;
     }
 
     /**

@@ -7,12 +7,16 @@ use App\DTO\TierSettings;
 use App\Enums\ProjectTheme;
 use App\Enums\SiteBlock;
 use App\Enums\SiteIcon;
+use App\Services\DesignPresetService;
 
 class LandingPromptBuilder
 {
+    public function __construct(private readonly DesignPresetService $designPresets) {}
+
     /**
      * Построить промпт для генерации контента лендинга. Для среднего и сложного уровня добавляются блоки
-     * «как я работаю» и FAQ, выбор вариантов вёрстки; для сложного ещё SEO-мета и тема под нишу.
+     * «как я работаю» и FAQ, выбор вариантов вёрстки; для сложного ещё SEO-мета и тема под нишу
+     * (с флагом design_presets вместо темы — дизайн-пресет).
      * Цены, отзывы, график и район в ответе ИИ не запрашиваются: они берутся только из формы.
      */
     public function buildForLanding(ProjectData $data, TierSettings $settings): string
@@ -112,7 +116,9 @@ PART;
 PART;
         }
 
-        if ($this->asksTheme($data, $settings)) {
+        if ($this->asksDesignPreset($data, $settings)) {
+            $schema .= ",\n  \"design_preset\": \"ключ дизайна из списка в требованиях\"";
+        } elseif ($this->asksTheme($data, $settings)) {
             $schema .= ",\n  \"theme\": \"ключ темы из списка в требованиях\"";
         }
 
@@ -144,7 +150,11 @@ PART;
             $rules[] = 'SEO: title и description должны быть правдивыми, без кликбейта и без выдуманных фактов.';
         }
 
-        if ($this->asksTheme($data, $settings)) {
+        if ($this->asksDesignPreset($data, $settings)) {
+            $rules[] = "Поле design_preset — ключ дизайна сайта, который лучше всего подходит сфере клиента, СТРОГО из списка (ключ — название: для каких ниш):\n"
+                .$this->designPresets->promptList()
+                ."\nЕсли подходящей ниши нет, верни ".$this->designPresets->default()->key.'.';
+        } elseif ($this->asksTheme($data, $settings)) {
             $rules[] = 'Поле theme — ключ темы оформления, которая лучше подходит нише клиента, СТРОГО из списка: '
                 .implode(', ', $settings->themes).'.';
         }
@@ -160,6 +170,14 @@ PART;
     private function asksTheme(ProjectData $data, TierSettings $settings): bool
     {
         return $settings->aiTheme && $data->themePreference === ProjectTheme::AI_CHOICE;
+    }
+
+    /**
+     * Вместо темы ИИ выбирает дизайн-пресет: уровень разрешает пресеты и клиент выбрал «ИИ подберёт»
+     */
+    public function asksDesignPreset(ProjectData $data, TierSettings $settings): bool
+    {
+        return $settings->designPresets && $this->asksTheme($data, $settings);
     }
 
     /**

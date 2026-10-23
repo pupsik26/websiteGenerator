@@ -114,7 +114,9 @@ readonly class TierShowcaseService
             $previous !== null && $settings->variants && ! $previous->variants,
         );
 
-        if ($settings->aiTheme) {
+        if ($settings->designPresets) {
+            $features[] = $this->feature('Дизайн под вашу нишу: цвета, шрифты, стиль', true, true);
+        } elseif ($settings->aiTheme) {
             $features[] = $this->feature('ИИ подбирает тему под нишу', true, true);
         }
 

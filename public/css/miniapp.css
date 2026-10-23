@@ -475,6 +475,89 @@ body {
     color: var(--tg-theme-text-color, #000);
 }
 
+/* Смена стиля сайта (Pro): образец цветов, название и шрифт */
+.design-change {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 14px;
+    background: var(--tg-theme-secondary-bg-color, #f5f5f5);
+}
+.design-options {
+    display: grid;
+    gap: 8px;
+}
+.design-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 56px;
+    padding: 8px 12px 8px 8px;
+    border: 1px solid var(--tg-theme-hint-color, #e0e0e0);
+    border-radius: 12px;
+    background: var(--tg-theme-bg-color, #fff);
+    color: var(--tg-theme-text-color, #000);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.design-option:focus-visible {
+    outline: 2px solid var(--tg-theme-button-color, #3390ec);
+    outline-offset: 2px;
+}
+.design-option.is-current {
+    border-color: var(--tg-theme-button-color, #3390ec);
+    cursor: default;
+}
+.design-option:disabled:not(.is-current) {
+    opacity: 0.6;
+}
+.design-swatch {
+    position: relative;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 40px;
+    border-radius: 8px;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    font-weight: 700;
+    font-size: 15px;
+    overflow: hidden;
+}
+.design-swatch-accent {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+}
+.design-swatch-cta {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 6px;
+}
+.design-option-text {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+.design-option-font,
+.design-option-current {
+    font-size: 13px;
+    color: var(--tg-theme-hint-color, #888);
+}
+.design-option-current {
+    color: var(--tg-theme-button-color, #3390ec);
+    font-weight: 600;
+}
+
 @media (max-width: 480px) {
     .service-item {
         grid-template-columns: minmax(0, 1fr);

@@ -14,6 +14,7 @@ enum AnalyticsEventType: string
     case SUBSCRIPTION_RENEWED = 'subscription_renewed';
     case SUBSCRIPTION_EXPIRED = 'subscription_expired';
     case LEAD_RECEIVED = 'lead_received';
+    case DESIGN_PRESET_CHANGED = 'design_preset_changed';
 
     /**
      * Получить человекочитаемое название
@@ -31,6 +32,7 @@ enum AnalyticsEventType: string
             self::SUBSCRIPTION_RENEWED => 'Автопродления подписок',
             self::SUBSCRIPTION_EXPIRED => 'Истёкшие подписки',
             self::LEAD_RECEIVED => 'Заявки с сайтов',
+            self::DESIGN_PRESET_CHANGED => 'Смены стиля сайта',
         };
     }
 }

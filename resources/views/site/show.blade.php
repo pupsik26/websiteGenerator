@@ -17,7 +17,10 @@
     @endif
 
     <!-- Динамические CSS-переменные из Enum -->
-    @php $colors = $project->theme->colors(); @endphp
+    @php
+        $colors = $project->theme->colors();
+        $designPreset = $project->designPreset();
+    @endphp
     <style>
         :root {
             --bg-color: {{ $colors['bg'] }};
@@ -29,6 +32,21 @@
     <!-- Наши стили (шрифт Inter подключается внутри, из public/fonts) -->
     <link rel="stylesheet" href="{{ asset('css/site.css') }}">
 
+    @if($designPreset)
+        <!-- Дизайн-пресет тарифа Pro: после site.css, чтобы перекрыть его значения по умолчанию -->
+        @if($designPreset->fonts['css'])
+            <link rel="stylesheet" href="{{ asset($designPreset->fonts['css']) }}">
+        @endif
+        <style>
+            :root {
+            {{-- Значения только из config/design_presets.php; экранирование HTML сломало бы кавычки в стеках шрифтов --}}
+            @foreach($designPreset->cssVariables() as $variable => $value)
+                {{ $variable }}: {!! $value !!};
+            @endforeach
+            }
+        </style>
+    @endif
+
     <!-- Telegram WebApp (опционально, если сайт открывается внутри Telegram) -->
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script>
@@ -38,7 +56,11 @@
         }
     </script>
 </head>
+@if($designPreset)
+<body data-style="{{ $designPreset->styleKey }}">
+@else
 <body>
+@endif
 @use('App\Enums\SiteIcon')
 
 {{-- Порядок и варианты блоков из Project::sections(): блок hero-b = resources/views/site/blocks/hero-b.blade.php --}}

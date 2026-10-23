@@ -22,12 +22,24 @@
 }
 
 :root {
-    /* Оттенки считаются от цвета текста темы, поэтому одинаково работают на светлых и тёмных темах */
+    /* Оттенки считаются от цвета текста темы, поэтому одинаково работают на светлых и тёмных темах.
+       Дизайн-пресет (тариф Pro) задаёт их явно в <style> после этого файла. */
     --card-bg: color-mix(in srgb, var(--text-color) 4%, transparent);
     --card-border: color-mix(in srgb, var(--text-color) 12%, transparent);
     --muted: color-mix(in srgb, var(--text-color) 72%, transparent);
     --accent-soft: color-mix(in srgb, var(--accent-color) 14%, transparent);
     --section-space: 88px;
+
+    /* Значения по умолчанию совпадают с прежним видом; пресет переопределяет их в <style> после этого файла */
+    --on-accent: #ffffff;
+    --cta-color: var(--accent-color);
+    --on-cta: #ffffff;
+    --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-heading: var(--font-body);
+    --radius-card: 20px;
+    --radius-btn: 14px;
+    --shadow-card: none;
+    --heading-weight: 800;
 }
 
 * {
@@ -42,12 +54,16 @@ html {
 }
 
 body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: var(--font-body);
     background-color: var(--bg-color);
     color: var(--text-color);
     line-height: 1.6;
     -webkit-font-smoothing: antialiased;
     overflow-wrap: break-word;
+}
+
+h1, h2, h3 {
+    font-family: var(--font-heading);
 }
 
 .container {
@@ -102,7 +118,7 @@ body {
 
 .hero h1 {
     font-size: clamp(2.1rem, 6vw, 3.75rem);
-    font-weight: 800;
+    font-weight: var(--heading-weight);
     line-height: 1.12;
     margin: 0 auto 24px;
     max-width: 18ch;
@@ -122,20 +138,20 @@ body {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background-color: var(--accent-color);
-    color: #ffffff;
+    background-color: var(--cta-color);
+    color: var(--on-cta);
     padding: 16px 36px;
-    border-radius: 14px;
+    border-radius: var(--radius-btn);
     text-decoration: none;
     font-weight: 700;
     font-size: 1.05rem;
     transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
-    box-shadow: 0 10px 28px -12px var(--accent-color);
+    box-shadow: 0 10px 28px -12px var(--cta-color);
 }
 
 .btn:hover {
     transform: translateY(-2px);
-    box-shadow: 0 16px 34px -12px var(--accent-color);
+    box-shadow: 0 16px 34px -12px var(--cta-color);
     filter: brightness(1.08);
 }
 
@@ -143,7 +159,7 @@ body {
 .section-title {
     text-align: center;
     font-size: clamp(1.6rem, 4vw, 2.25rem);
-    font-weight: 700;
+    font-weight: calc(var(--heading-weight) - 100);
     line-height: 1.2;
     margin-bottom: 48px;
     letter-spacing: -0.02em;
@@ -165,7 +181,8 @@ body {
     background: var(--card-bg);
     border: 1px solid var(--card-border);
     padding: 28px;
-    border-radius: 20px;
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
     text-align: left;
     transition: transform 0.2s ease, border-color 0.2s ease;
 }
@@ -182,7 +199,7 @@ body {
     width: 52px;
     height: 52px;
     margin-bottom: 20px;
-    border-radius: 14px;
+    border-radius: calc(var(--radius-card) - 6px);
     background: var(--accent-soft);
     color: var(--accent-color);
 }
@@ -268,7 +285,7 @@ body {
 
 a.contact-pill:hover {
     background: var(--accent-color);
-    color: #ffffff;
+    color: var(--on-accent);
     border-color: var(--accent-color);
 }
 
@@ -282,7 +299,7 @@ a.contact-pill:hover .icon {
 
 .contact-pill-accent {
     background: var(--accent-color);
-    color: #ffffff;
+    color: var(--on-accent);
     border-color: var(--accent-color);
 }
 
@@ -388,9 +405,9 @@ a.contact-pill:hover .icon {
         bottom: calc(14px + env(safe-area-inset-bottom));
         z-index: 10;
         padding: 15px 20px;
-        border-radius: 16px;
-        background: var(--accent-color);
-        color: #ffffff;
+        border-radius: calc(var(--radius-btn) + 2px);
+        background: var(--cta-color);
+        color: var(--on-cta);
         font-weight: 700;
         font-size: 1.05rem;
         text-decoration: none;
@@ -451,7 +468,7 @@ a.contact-pill:hover .icon {
     aspect-ratio: 6 / 7;
     object-fit: cover;
     margin: 0 auto;
-    border-radius: 28px;
+    border-radius: calc(var(--radius-card) + 8px);
     border: 1px solid var(--card-border);
     box-shadow: 0 28px 60px -28px var(--accent-color);
 }
@@ -468,7 +485,7 @@ a.contact-pill:hover .icon {
 .hero-panel {
     position: relative;
     padding: 72px 32px 48px;
-    border-radius: 32px;
+    border-radius: calc(var(--radius-card) + 12px);
     border: 1px solid var(--card-border);
     background:
         radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--accent-color) 26%, transparent) 0%, transparent 70%),
@@ -575,7 +592,7 @@ a.contact-pill:hover .icon {
     aspect-ratio: 7 / 8;
     object-fit: cover;
     margin: 0 auto;
-    border-radius: 28px;
+    border-radius: calc(var(--radius-card) + 8px);
     border: 1px solid var(--card-border);
 }
 
@@ -601,7 +618,8 @@ a.contact-pill:hover .icon {
     max-width: 760px;
     margin: 0 auto;
     border: 1px solid var(--card-border);
-    border-radius: 20px;
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
     background: var(--card-bg);
     overflow: hidden;
 }
@@ -638,7 +656,8 @@ a.contact-pill:hover .icon {
 
 .price-card {
     padding: 28px;
-    border-radius: 20px;
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
     border: 1px solid var(--card-border);
     background: var(--card-bg);
     text-align: left;
@@ -675,7 +694,8 @@ a.contact-pill:hover .icon {
     justify-content: space-between;
     gap: 22px;
     padding: 28px;
-    border-radius: 20px;
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
     border: 1px solid var(--card-border);
     background: var(--bg-color);
 }
@@ -741,7 +761,8 @@ a.contact-pill:hover .icon {
 
 .process-card {
     padding: 28px;
-    border-radius: 20px;
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
     border: 1px solid var(--card-border);
     background: var(--card-bg);
     text-align: left;
@@ -757,7 +778,7 @@ a.contact-pill:hover .icon {
     margin-bottom: 18px;
     border-radius: 50%;
     background: var(--accent-color);
-    color: #ffffff;
+    color: var(--on-accent);
     font-weight: 700;
 }
 
@@ -818,7 +839,8 @@ a.contact-pill:hover .icon {
 
 .faq-item {
     border: 1px solid var(--card-border);
-    border-radius: 16px;
+    border-radius: max(0px, var(--radius-card) - 4px);
+    box-shadow: var(--shadow-card);
     background: var(--card-bg);
 }
 
@@ -877,7 +899,7 @@ a.contact-pill:hover .icon {
 .gallery-item {
     display: block;
     overflow: hidden;
-    border-radius: 18px;
+    border-radius: max(0px, var(--radius-card) - 2px);
     border: 1px solid var(--card-border);
     background: var(--card-bg);
 }
@@ -923,7 +945,8 @@ a.contact-pill:hover .icon {
 
 .coverage-card {
     padding: 28px;
-    border-radius: 20px;
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
     border: 1px solid var(--card-border);
     background: var(--bg-color);
     text-align: left;
@@ -990,7 +1013,7 @@ a.contact-pill:hover .icon {
 
     .hero-panel {
         padding: 44px 20px 32px;
-        border-radius: 24px;
+        border-radius: calc(var(--radius-card) + 4px);
     }
 
     .hero-facts {
@@ -1044,7 +1067,7 @@ a.contact-pill:hover .icon {
 .btn-lg {
     padding: 19px 44px;
     font-size: 1.15rem;
-    border-radius: 16px;
+    border-radius: calc(var(--radius-btn) + 2px);
 }
 
 /* Hero d: крупное фото мастера с плавным переходом в фон */
@@ -1134,14 +1157,15 @@ a.contact-pill:hover .icon {
     text-align: center;
     padding: 28px 16px;
     border: 1px solid var(--card-border);
-    border-radius: 20px;
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
     background: var(--card-bg);
 }
 
 .stat-value {
     display: block;
     font-size: clamp(2.6rem, 8vw, 4rem);
-    font-weight: 800;
+    font-weight: var(--heading-weight);
     line-height: 1.1;
     letter-spacing: -0.03em;
     color: var(--accent-color);
@@ -1169,7 +1193,7 @@ a.contact-pill:hover .icon {
     scrollbar-width: none;
     overscroll-behavior-x: contain;
     -webkit-overflow-scrolling: touch;
-    border-radius: 18px;
+    border-radius: max(0px, var(--radius-card) - 2px);
 }
 
 .carousel-track::-webkit-scrollbar {
@@ -1220,7 +1244,7 @@ a.contact-pill:hover .icon {
 
 .carousel-btn:hover:not(:disabled) {
     background: var(--accent-color);
-    color: #ffffff;
+    color: var(--on-accent);
 }
 
 .carousel-btn:disabled {
@@ -1298,7 +1322,8 @@ a.contact-pill:hover .icon {
     display: grid;
     gap: 16px;
     border: 1px solid var(--card-border);
-    border-radius: 24px;
+    border-radius: calc(var(--radius-card) + 4px);
+    box-shadow: var(--shadow-card);
     background: var(--card-bg);
 }
 
@@ -1325,7 +1350,7 @@ a.contact-pill:hover .icon {
     color: var(--text-color);
     background: var(--bg-color);
     border: 1px solid var(--card-border);
-    border-radius: 12px;
+    border-radius: max(0px, var(--radius-card) - 8px);
     resize: vertical;
 }
 
@@ -1431,4 +1456,36 @@ a.contact-pill:hover .icon {
     .carousel-dot::before {
         transition: none;
     }
+}
+
+/* ============================================
+   Стили дизайн-пресетов (тариф Pro, config/design_presets.php).
+   Скругления, тени и насыщенность заголовков приходят переменными из show.blade.php,
+   здесь только то, что переменными не выразить. Без data-style сайт выглядит как раньше.
+   ============================================ */
+
+body[data-style="soft"] .service-icon {
+    border-radius: 50%;
+}
+
+body[data-style="sharp"] .badge,
+body[data-style="sharp"] .contact-pill,
+body[data-style="sharp"] .hero-facts li,
+body[data-style="sharp"] .watermark {
+    border-radius: var(--radius-btn);
+}
+
+body[data-style="bold"] .service-card,
+body[data-style="bold"] .price-card,
+body[data-style="bold"] .review-card,
+body[data-style="bold"] .process-card,
+body[data-style="bold"] .coverage-card,
+body[data-style="bold"] .stat,
+body[data-style="bold"] .lead-form {
+    border-width: 2px;
+    border-color: color-mix(in srgb, var(--text-color) 85%, transparent);
+}
+
+body[data-style="bold"] .section-title {
+    letter-spacing: -0.03em;
 }

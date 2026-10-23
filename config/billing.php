@@ -34,7 +34,8 @@ return [
     |  - blocks.stats: счётчики; blocks.lead: форма «Оставить заявку» (заявки уходят владельцу в Telegram);
     |  - premium_variants: премиум-варианты вёрстки (hero-d, карусель gallery-c);
     |  - variants: несколько вариантов вёрстки блоков, порядок и варианты подбирает ИИ;
-    |  - seo: SEO-мета (title, description) от ИИ.
+    |  - seo: SEO-мета (title, description) от ИИ;
+    |  - design_presets: дизайн под нишу из config/design_presets.php (палитра, шрифты, стиль), только при «ИИ подберёт».
     */
     'tiers' => [
         'basic' => [
@@ -55,6 +56,7 @@ return [
             'seo' => false,
             'blocks' => ['prices' => false, 'reviews' => false, 'process' => false, 'faq' => false, 'gallery' => false, 'coverage' => false, 'stats' => false, 'lead' => false],
             'premium_variants' => false,
+            'design_presets' => false,
         ],
         'standard' => [
             'price' => (int) env('BILLING_PRICE_STANDARD', 2),
@@ -74,6 +76,7 @@ return [
             'seo' => false,
             'blocks' => ['prices' => true, 'reviews' => true, 'process' => true, 'faq' => true, 'gallery' => true, 'coverage' => true, 'stats' => false, 'lead' => true],
             'premium_variants' => false,
+            'design_presets' => false,
         ],
         'premium' => [
             'price' => (int) env('BILLING_PRICE_PREMIUM', 3),
@@ -93,6 +96,7 @@ return [
             'seo' => true,
             'blocks' => ['prices' => true, 'reviews' => true, 'process' => true, 'faq' => true, 'gallery' => true, 'coverage' => true, 'stats' => true, 'lead' => true],
             'premium_variants' => true,
+            'design_presets' => true,
         ],
     ],
 ];

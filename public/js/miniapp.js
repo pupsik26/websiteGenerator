@@ -645,6 +645,49 @@ document.addEventListener('DOMContentLoaded', () => {
         return panel;
     };
 
+    // Панель «Другой стиль» (Pro): варианты дизайна под нишу, смена в один тап без перегенерации
+    const renderDesignChange = (project) => {
+        const panel = el('div', 'design-change');
+        panel.append(el('p', 'site-hint', 'Цвета, шрифты и скругления. Тексты не меняются, повторы не тратятся.'));
+
+        const list = el('div', 'design-options');
+        project.design.options.forEach((option) => {
+            const button = el('button', 'design-option' + (option.is_current ? ' is-current' : ''));
+            button.type = 'button';
+            button.disabled = option.is_current;
+
+            const swatch = el('span', 'design-swatch');
+            swatch.style.background = option.colors.bg;
+            swatch.style.color = option.colors.text;
+            swatch.textContent = 'Аа';
+            const accent = el('span', 'design-swatch-accent');
+            accent.style.background = option.colors.accent;
+            const cta = el('span', 'design-swatch-cta');
+            cta.style.background = option.colors.cta;
+            swatch.append(accent, cta);
+
+            const text = el('span', 'design-option-text');
+            text.append(el('b', '', option.label), el('span', 'design-option-font', option.font));
+            if (option.is_current) text.append(el('span', 'design-option-current', 'Сейчас'));
+
+            button.append(swatch, text);
+            button.addEventListener('click', async () => {
+                list.querySelectorAll('button').forEach((item) => { item.disabled = true; });
+                try {
+                    await runAction(project, 'design-preset', { preset: option.key });
+                } catch (error) {
+                    tg.showAlert('Ошибка: ' + error.message);
+                    loadProfile();
+                }
+            });
+            list.append(button);
+        });
+
+        panel.append(list);
+
+        return panel;
+    };
+
     const renderCard = (project) => {
         const card = el('article', 'site-card');
         const top = el('div', 'site-top');
@@ -658,6 +701,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (project.status === 'completed') card.append(renderViews(project.views));
+        if (project.design?.current_label) card.append(el('p', 'site-meta', `Стиль: ${project.design.current_label}`));
 
         if (project.url) {
             const link = el('a', 'site-link', project.url);
@@ -694,6 +738,17 @@ document.addEventListener('DOMContentLoaded', () => {
             }));
         }
 
+        if (project.design) {
+            actions.append(makeButton('Другой стиль', 'btn-secondary', () => {
+                const open = card.querySelector('.design-change');
+                if (open) {
+                    open.remove();
+                    return;
+                }
+                actions.after(renderDesignChange(project));
+            }));
+        }
+
         if (actions.children.length) card.append(actions);
         if (can.upgrade_hint) card.append(el('p', 'site-hint', can.upgrade_hint));
         if (project.status === 'pending' || project.status === 'generating') {
@@ -727,8 +782,8 @@ document.addEventListener('DOMContentLoaded', () => {
         stopPolling();
         if (activeTab !== 'profile' || document.hidden || !hasGenerating) return;
         pollTimer = setTimeout(() => {
-            // Пока открыта панель смены уровня, не перерисовываем карточки: панель пропала бы под пальцем
-            if (siteList.querySelector('.tier-change')) {
+            // Пока открыта панель смены уровня или стиля, не перерисовываем карточки: панель пропала бы под пальцем
+            if (siteList.querySelector('.tier-change, .design-change')) {
                 schedulePoll();
                 return;
             }

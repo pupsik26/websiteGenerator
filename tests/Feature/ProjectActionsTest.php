@@ -262,4 +262,75 @@ class ProjectActionsTest extends TestCase
 
         $this->postJson("/api/projects/{$project->id}/regenerate", [], self::HEADERS)->assertStatus(429);
     }
+
+    public function test_premium_site_changes_design_preset_in_one_tap_without_spending_regenerations(): void
+    {
+        $user = $this->user();
+        $this->subscribe($user, SiteTier::PREMIUM);
+        $project = $this->beautyProject($user, ['regenerations_count' => 2]);
+
+        $this->postJson("/api/projects/{$project->id}/design-preset", ['preset' => 'neutral'], self::HEADERS)
+            ->assertOk()
+            ->assertJsonPath('project.design.current', 'neutral');
+
+        $project->refresh();
+        $this->assertSame('neutral', $project->design_preset);
+        $this->assertSame(ProjectTheme::MONO, $project->theme);
+        $this->assertSame(2, $project->regenerations_count);
+        $this->assertSame(ProjectStatus::COMPLETED, $project->status);
+        Queue::assertNothingPushed();
+        $this->assertDatabaseHas('analytics_events', ['type' => AnalyticsEventType::DESIGN_PRESET_CHANGED->value, 'project_id' => $project->id]);
+    }
+
+    public function test_design_preset_change_requires_premium_visible_tier(): void
+    {
+        $user = $this->user();
+        $this->subscribe($user, SiteTier::STANDARD);
+        $project = $this->beautyProject($user);
+
+        $this->postJson("/api/projects/{$project->id}/design-preset", ['preset' => 'neutral'], self::HEADERS)
+            ->assertStatus(422)
+            ->assertJsonPath('success', false);
+
+        $this->assertSame('beauty', $project->fresh()->design_preset);
+    }
+
+    public function test_design_preset_outside_suggestions_or_unknown_is_refused(): void
+    {
+        $user = $this->user();
+        $this->subscribe($user, SiteTier::PREMIUM);
+        $project = $this->beautyProject($user);
+
+        $this->postJson("/api/projects/{$project->id}/design-preset", ['preset' => 'it'], self::HEADERS)->assertStatus(422);
+        $this->postJson("/api/projects/{$project->id}/design-preset", ['preset' => 'neon'], self::HEADERS)->assertStatus(422);
+        $this->postJson("/api/projects/{$project->id}/design-preset", [], self::HEADERS)->assertStatus(422)->assertJsonValidationErrors('preset');
+
+        $this->assertSame('beauty', $project->fresh()->design_preset);
+    }
+
+    public function test_design_preset_of_foreign_or_unfinished_site_cannot_be_changed(): void
+    {
+        $user = $this->user();
+        $this->subscribe($user, SiteTier::PREMIUM);
+        $owner = $this->user(1);
+        $this->subscribe($owner, SiteTier::PREMIUM);
+        $foreign = $this->beautyProject($owner);
+        $generating = $this->beautyProject($user, ['status' => ProjectStatus::GENERATING]);
+
+        $this->postJson("/api/projects/{$foreign->id}/design-preset", ['preset' => 'neutral'], self::HEADERS)->assertNotFound();
+        $this->postJson("/api/projects/{$generating->id}/design-preset", ['preset' => 'neutral'], self::HEADERS)->assertStatus(422);
+
+        $this->assertSame('beauty', $foreign->fresh()->design_preset);
+        $this->assertSame('beauty', $generating->fresh()->design_preset);
+    }
+
+    private function beautyProject(User $user, array $overrides = []): Project
+    {
+        return $this->project($user, array_merge([
+            'tier' => SiteTier::PREMIUM,
+            'raw_data' => ['name_niche' => 'Анна, маникюр', 'services' => 'Покрытие', 'phone' => '+79991234567', 'city' => 'Москва'],
+            'theme' => ProjectTheme::LAVENDER,
+            'design_preset' => 'beauty',
+        ], $overrides));
+    }
 }

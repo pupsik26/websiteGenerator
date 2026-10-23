@@ -39,6 +39,10 @@ Route::post('/projects/{project}/tier', [ProjectController::class, 'changeTier']
 Route::post('/projects/{project}/upgrade', [ProjectController::class, 'upgrade'])
     ->middleware(['telegram.initdata', 'throttle:project-action']);
 
+// Смена стиля сайта на Pro (без перегенерации): сначала initData, потом лимит по ID пользователя Telegram
+Route::post('/projects/{project}/design-preset', [ProjectController::class, 'changeDesignPreset'])
+    ->middleware(['telegram.initdata', 'throttle:project-action']);
+
 // Счёт на покупку уровня: сначала initData, потом лимит по ID пользователя Telegram
 Route::post('/billing/invoice', [BillingController::class, 'invoice'])
     ->middleware(['telegram.initdata', 'throttle:billing-invoice']);

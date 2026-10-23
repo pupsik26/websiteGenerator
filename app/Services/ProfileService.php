@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\DTO\DesignPreset;
+use App\DTO\ProjectData;
 use App\Enums\SiteTier;
 use App\Models\Project;
 use App\Models\User;
@@ -16,7 +18,12 @@ readonly class ProfileService
     /** За сколько последних дней показывать просмотры на платных уровнях */
     public const int VIEWS_DAYS = 14;
 
-    public function __construct(private TierService $tiers, private BillingService $billing, private TierShowcaseService $showcase) {}
+    public function __construct(
+        private TierService $tiers,
+        private BillingService $billing,
+        private TierShowcaseService $showcase,
+        private DesignPresetService $designPresets,
+    ) {}
 
     /**
      * Профиль пользователя. Пользователя в базе может ещё не быть (не создавал сайтов): тогда профиль пустой.
@@ -146,6 +153,7 @@ readonly class ProfileService
             'visible_tier_label' => $visible->label(),
             'is_indexed' => $project->isCompleted() && $this->tiers->settings($visible)->seo,
             'views' => $views,
+            'design' => $this->design($project, $visible),
             'regenerations' => [
                 'used' => $project->regenerations_count,
                 'max' => $limit,
@@ -163,6 +171,33 @@ readonly class ProfileService
                 'upgrade_to_label' => $upgradeTo?->label(),
                 'upgrade_hint' => $this->upgradeHint($project, $userTier, $upgradeTo, $left),
             ],
+        ];
+    }
+
+    /**
+     * Блок «Другой стиль»: текущий пресет и варианты. Null, если видимый уровень не даёт пресетов или сайт не готов.
+     *
+     * @return array{current: string|null, current_label: string|null, options: list<array<string, mixed>>}|null
+     */
+    private function design(Project $project, SiteTier $visible): ?array
+    {
+        if (! $project->isCompleted() || ! $this->tiers->settings($visible)->designPresets) {
+            return null;
+        }
+
+        $current = $this->designPresets->find($project->design_preset);
+        $options = $this->designPresets->suggestionsFor(
+            $current?->key,
+            $this->designPresets->nicheText(ProjectData::fromArray($project->raw_data)),
+        );
+
+        return [
+            'current' => $current?->key,
+            'current_label' => $current?->label,
+            'options' => array_map(
+                fn (DesignPreset $option): array => $option->uiData() + ['is_current' => $option->key === $current?->key],
+                $options,
+            ),
         ];
     }
 

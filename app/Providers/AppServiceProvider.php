@@ -6,6 +6,7 @@ use App\Ai\Contracts\AiProviderInterface;
 use App\Ai\Providers\QwenProvider;
 use App\Ai\Providers\YandexGptProvider;
 use App\Http\Middleware\ValidateTelegramInitData;
+use App\Services\DesignPresetService;
 use App\Services\Payments\PaymentProviderInterface;
 use App\Services\Payments\StarsPaymentProvider;
 use App\Services\TelegramInitDataService;
@@ -50,6 +51,11 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->singleton(TelegramInitDataService::class, function () {
             return new TelegramInitDataService((string) config('services.telegram.bot_token'));
+        });
+
+        // Дизайн-пресеты тарифа Pro
+        $this->app->singleton(DesignPresetService::class, function () {
+            return new DesignPresetService((array) config('design_presets', []));
         });
     }
 

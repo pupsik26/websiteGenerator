@@ -186,7 +186,7 @@ class PremiumBlocksTest extends TestCase
 
     public function test_ai_prompt_offers_premium_variants_only_on_premium(): void
     {
-        $builder = new LandingPromptBuilder;
+        $builder = app(LandingPromptBuilder::class);
         $tiers = app(TierService::class);
 
         $premium = $builder->allowedLayoutKeys($tiers->settings(SiteTier::PREMIUM));
