@@ -6,7 +6,7 @@
     <title>{{ $project->seoTitle() }}</title>
     <meta name="description" content="{{ $project->seoDescription() }}">
     @if($project->hasSeoMeta())
-        <meta name="robots" content="index,follow">
+        <meta name="robots" content="{{ $project->isIndexable() ? 'index,follow' : 'noindex,nofollow' }}">
         <link rel="canonical" href="{{ $project->url }}">
         <meta property="og:type" content="website">
         <meta property="og:title" content="{{ $project->seoTitle() }}">

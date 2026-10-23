@@ -21,6 +21,11 @@
                 <textarea name="message" rows="3" maxlength="1000"></textarea>
             </label>
 
+            <label class="lead-consent">
+                <input type="checkbox" name="consent" value="1" required>
+                <span>Согласен на обработку имени и телефона для ответа на заявку по <a href="{{ route('site.privacy', $project->slug) }}" target="_blank" rel="noopener">политике конфиденциальности</a></span>
+            </label>
+
             {{-- Honeypot: поле скрыто от людей, боты его заполняют --}}
             <div class="lead-trap" aria-hidden="true">
                 <label>Сайт<input type="text" name="website" tabindex="-1" autocomplete="off"></label>

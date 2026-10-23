@@ -51,6 +51,7 @@ class SiteLeadTest extends TestCase
             'name' => 'Анна',
             'phone' => '+7 999 123-45-67',
             'message' => 'Нужен ремонт ванной',
+            'consent' => true,
         ], $overrides));
     }
 
@@ -120,6 +121,7 @@ class SiteLeadTest extends TestCase
         $this->lead(['name' => ''])->assertJsonValidationErrors('name');
         $this->lead(['phone' => 'abc'])->assertJsonValidationErrors('phone');
         $this->lead(['message' => str_repeat('я', 1001)])->assertJsonValidationErrors('message');
+        $this->lead(['consent' => false])->assertJsonValidationErrors('consent');
         Queue::assertNothingPushed();
     }
 
@@ -148,7 +150,7 @@ class SiteLeadTest extends TestCase
         $this->project(SiteTier::STANDARD, ProjectStatus::PENDING);
 
         $this->lead()->assertNotFound();
-        $this->postJson('/api/sites/missing/lead', ['name' => 'А', 'phone' => '+79990000000'])->assertNotFound();
+        $this->postJson('/api/sites/missing/lead', ['name' => 'А', 'phone' => '+79990000000', 'consent' => true])->assertNotFound();
     }
 
     public function test_standard_site_shows_lead_form_before_contacts(): void
@@ -179,5 +181,21 @@ class SiteLeadTest extends TestCase
         $this->lead()->assertOk();
         $this->lead()->assertStatus(429);
         Queue::assertPushed(SendTelegramMessageJob::class, 2);
+    }
+
+    public function test_lead_form_has_consent_linking_to_site_privacy_policy(): void
+    {
+        config(['billing.test_tier' => 'standard']);
+        $this->project();
+
+        $this->get('/site/ivan-test')
+            ->assertSee('name="consent"', false)
+            ->assertSee(route('site.privacy', 'ivan-test'), false);
+        $this->get('/site/ivan-test/privacy')
+            ->assertOk()
+            ->assertSee('Политика обработки персональных данных')
+            ->assertSee('не хранит имя, телефон и текст заявки')
+            ->assertHeader('X-Robots-Tag', 'noindex');
+        $this->get('/site/missing/privacy')->assertNotFound();
     }
 }

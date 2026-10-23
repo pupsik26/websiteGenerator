@@ -147,6 +147,15 @@
     <div class="profile-summary" id="profileSummary"></div>
     <div class="site-list" id="siteList"></div>
     <div class="tiers-box" id="tiersShowcase"></div>
+
+    {{-- Обратная связь о сервисе: сообщение уходит автору сервиса в Telegram --}}
+    <section class="feedback-box" aria-labelledby="feedbackTitle">
+        <h3 class="tiers-title" id="feedbackTitle">Обратная связь</h3>
+        <p class="field-hint">Что понравилось, что сломалось, чего не хватает? Сообщение получит автор сервиса.</p>
+        <textarea id="feedbackText" rows="4" maxlength="2000" aria-labelledby="feedbackTitle" placeholder="Например: сайт для моей ниши получился слишком строгим"></textarea>
+        <button type="button" class="btn btn-primary" id="feedbackSend">Отправить</button>
+        <p class="field-hint" id="feedbackStatus" role="status" aria-live="polite"></p>
+    </section>
 </section>
 
 {{-- Экран загрузки --}}

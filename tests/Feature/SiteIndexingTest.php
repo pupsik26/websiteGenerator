@@ -11,6 +11,7 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Services\TelegramInitDataService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -136,5 +137,34 @@ class SiteIndexingTest extends TestCase
         $this->assertTrue($projects[$premium->id]['is_indexed']);
         $this->assertFalse($projects[$standard->id]['is_indexed']);
         $this->assertFalse($projects[$pending->id]['is_indexed']);
+    }
+
+    public function test_disabled_indexing_closes_premium_sites_robots_and_sitemap_but_keeps_seo_title(): void
+    {
+        config(['app.sites_indexing' => false]);
+        Cache::flush();
+        $project = $this->project($this->user(SiteTier::PREMIUM), SiteTier::PREMIUM);
+
+        $this->get("/site/{$project->slug}")
+            ->assertOk()
+            ->assertSee('<meta name="robots" content="noindex,nofollow">', false)
+            ->assertSee('<title>Иван, ремонт | Официальный сайт</title>', false)
+            ->assertHeader('X-Robots-Tag', 'noindex,nofollow');
+        $this->get('/robots.txt')->assertSee('Disallow: /')->assertDontSee('Sitemap:');
+        $this->get('/sitemap.xml')->assertOk()->assertDontSee($project->url);
+    }
+
+    public function test_profile_marks_premium_indexing_as_paused_while_disabled(): void
+    {
+        config(['app.sites_indexing' => false]);
+        $user = $this->user(SiteTier::PREMIUM);
+        $this->mock(TelegramInitDataService::class, fn ($mock) => $mock->shouldReceive('validate')->andReturn(['id' => $user->telegram_id, 'first_name' => 'Иван']));
+        $premium = $this->project($user, SiteTier::PREMIUM);
+        $standard = $this->project($user, SiteTier::STANDARD);
+
+        $projects = collect($this->getJson('/api/profile', ['X-Telegram-Init-Data' => 'x'])->assertOk()->json('projects'))->keyBy('id');
+
+        $this->assertSame([false, true], [$projects[$premium->id]['is_indexed'], $projects[$premium->id]['indexing_paused']]);
+        $this->assertSame([false, false], [$projects[$standard->id]['is_indexed'], $projects[$standard->id]['indexing_paused']]);
     }
 }
