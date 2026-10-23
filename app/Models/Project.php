@@ -147,6 +147,36 @@ class Project extends Model
     }
 
     /**
+     * Монограмма из первых букв имени (до двух): «Анна Соколова» → «АС», «Автосервис «Поршень»» → «АП»
+     */
+    public function monogram(): string
+    {
+        $words = preg_split('/\s+/u', trim((string) preg_replace('/[^\p{L}\s]/u', '', $this->ownerName() ?: $this->slug))) ?: [];
+        $letters = array_map(fn (string $word): string => mb_strtoupper(mb_substr($word, 0, 1)), array_filter($words));
+
+        return implode('', array_slice($letters, 0, 2)) ?: '•';
+    }
+
+    /**
+     * Favicon из монограммы в цветах пресета (data URI SVG); null, если у сайта нет оформления Pro
+     */
+    public function monogramFavicon(): ?string
+    {
+        $preset = $this->proDesignPreset();
+
+        if ($preset === null) {
+            return null;
+        }
+
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+            .'<rect width="64" height="64" rx="16" fill="'.$preset->colors['accent'].'"/>'
+            .'<text x="32" y="42" text-anchor="middle" font-family="Arial, sans-serif" font-size="26" font-weight="700" fill="'.$preset->colors['on_accent'].'">'
+            .htmlspecialchars($this->monogram(), ENT_XML1).'</text></svg>';
+
+        return 'data:image/svg+xml,'.rawurlencode($svg);
+    }
+
+    /**
      * Имя и сфера одной строкой («Иван, ремонт стиральных машин») для заголовков и alt
      */
     public function displayName(): string

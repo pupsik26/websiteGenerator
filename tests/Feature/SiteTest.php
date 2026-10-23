@@ -319,4 +319,23 @@ class SiteTest extends TestCase
         config(['billing.test_tier' => 'standard']);
         $this->get('/site/ivan-test')->assertDontSee('Смета заранее')->assertDontSee('Исправлю недочёты')->assertDontSee('Обсудим ваш ремонт');
     }
+
+    public function test_pro_design_adds_header_with_monogram_and_favicon_only_on_premium(): void
+    {
+        $this->project([
+            'tier' => SiteTier::PREMIUM,
+            'design_preset' => 'lawyer',
+            'raw_data' => ['name' => 'Павел Строгов', 'niche' => 'юрист', 'services' => 'Консультация', 'phone' => '+79991234567', 'city' => 'Москва'],
+        ]);
+
+        config(['billing.test_tier' => 'premium']);
+        $this->get('/site/ivan-test')
+            ->assertSee('<span class="monogram" aria-hidden="true">ПС</span>', false)
+            ->assertSee('<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,', false);
+
+        config(['billing.test_tier' => 'standard']);
+        $this->get('/site/ivan-test')
+            ->assertDontSee('class="pro-header"', false)
+            ->assertDontSee('rel="icon"', false);
+    }
 }

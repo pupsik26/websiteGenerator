@@ -2115,3 +2115,105 @@ body[data-decor] .letter .section-title::after {
         align-items: flex-start;
     }
 }
+
+/* ============================================
+   Шапка тарифа Pro с монограммой (только при pro_design)
+   ============================================ */
+
+.pro-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: color-mix(in srgb, var(--bg-color) 86%, transparent);
+    -webkit-backdrop-filter: saturate(160%) blur(12px);
+    backdrop-filter: saturate(160%) blur(12px);
+    border-bottom: 1px solid var(--card-border);
+}
+
+.pro-header-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 64px;
+}
+
+.pro-header-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.monogram {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-btn);
+    background: var(--accent-color);
+    color: var(--on-accent);
+    font-family: var(--font-heading);
+    font-weight: 700;
+    font-size: 0.95rem;
+    letter-spacing: 0.02em;
+}
+
+.pro-header-name {
+    font-family: var(--font-heading);
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pro-header-call {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 16px;
+    border-radius: var(--radius-btn);
+    background: var(--cta-color);
+    color: var(--on-cta);
+    font-weight: 700;
+    font-size: 0.95rem;
+    text-decoration: none;
+}
+
+.pro-header-call:focus-visible {
+    outline: 2px solid var(--accent-color);
+    outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+    .pro-header-inner {
+        min-height: 56px;
+    }
+
+    .monogram {
+        width: 34px;
+        height: 34px;
+        font-size: 0.85rem;
+    }
+
+    /* На телефоне звонок уже есть в закреплённой кнопке снизу */
+    .pro-header-call {
+        display: none;
+    }
+}
+
+/* Pro: крупные заголовки переносятся по слогам (lang="ru"), а не рвутся посреди слова */
+body[data-decor] h1,
+body[data-decor] h2 {
+    -webkit-hyphens: auto;
+    hyphens: auto;
+}
+
+@media (max-width: 860px) {
+    .hero-split .illustration {
+        width: min(100%, 200px);
+    }
+}

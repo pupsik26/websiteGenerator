@@ -48,6 +48,10 @@
         </style>
     @endif
 
+    @if($proDesign)
+        <link rel="icon" type="image/svg+xml" href="{{ $project->monogramFavicon() }}">
+    @endif
+
     <!-- Telegram WebApp (опционально, если сайт открывается внутри Telegram) -->
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script>
@@ -59,6 +63,7 @@
 </head>
 @if($proDesign)
 <body data-style="{{ $proDesign->styleKey }}" data-decor="{{ $proDesign->decor }}">
+@include('site.partials.pro-header')
 @elseif($designPreset)
 <body data-style="{{ $designPreset->styleKey }}">
 @else
