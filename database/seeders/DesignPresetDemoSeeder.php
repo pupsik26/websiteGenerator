@@ -15,7 +15,8 @@ use RuntimeException;
 
 /**
  * Демо-сайты тарифа Pro: по одному готовому сайту на каждый дизайн-пресет, без запросов к ИИ.
- * Тексты лежат в database/seeders/data/design-preset-demos.php. Владелец — отдельный демо-пользователь
+ * Тексты лежат в database/seeders/data/design-preset-demos.php (блоки Pro — в design-preset-demos-pro.php).
+ * Для сравнения создаются «двойники» нескольких ниш на тарифе Бизнес (/site/demo-biz-<пресет>). Владелец — отдельный демо-пользователь
  * с бессрочной подпиской Pro. Повторный запуск обновляет те же сайты (адрес /site/demo-<пресет>).
  *
  * Запуск: php artisan db:seed --class=DesignPresetDemoSeeder (в DatabaseSeeder не входит, на проде не работает).
@@ -27,6 +28,16 @@ class DesignPresetDemoSeeder extends Seeder
 
     /** Префикс адреса демо-сайтов */
     public const string SLUG_PREFIX = 'demo-';
+
+    /** Префикс адреса «двойников» на тарифе Бизнес */
+    public const string BUSINESS_SLUG_PREFIX = 'demo-biz-';
+
+    /**
+     * Ниши, у которых есть «двойник» на тарифе Бизнес с теми же текстами
+     *
+     * @var list<string>
+     */
+    public const array BUSINESS_TWINS = ['beauty', 'renovation', 'interior', 'auto', 'party', 'lawyer'];
 
     /**
      * Порядок блоков по кругу, чтобы на демо были разные варианты вёрстки (hero-d без фото не показываем)
@@ -49,6 +60,8 @@ class DesignPresetDemoSeeder extends Seeder
 
         /** @var array<string, array<string, mixed>> $demos */
         $demos = require database_path('seeders/data/design-preset-demos.php');
+        /** @var array<string, array<string, mixed>> $proBlocks */
+        $proBlocks = require database_path('seeders/data/design-preset-demos-pro.php');
         $user = $this->demoUser();
         $index = 0;
 
@@ -60,7 +73,7 @@ class DesignPresetDemoSeeder extends Seeder
                 [
                     'user_id' => $user->id,
                     'raw_data' => $this->rawData($demo, $index),
-                    'ai_content' => $this->aiContent($demo),
+                    'ai_content' => $this->aiContent($demo, $proBlocks[$key] ?? null),
                     'theme' => $preset->fallbackTheme,
                     'design_preset' => $key,
                     'layout' => self::LAYOUTS[$index % count(self::LAYOUTS)],
@@ -74,6 +87,29 @@ class DesignPresetDemoSeeder extends Seeder
 
             $this->command?->line(sprintf('%-12s %s', $key, route('site.show', self::SLUG_PREFIX.str_replace('_', '-', $key))));
             $index++;
+        }
+
+        foreach (self::BUSINESS_TWINS as $twinIndex => $key) {
+            $slug = self::BUSINESS_SLUG_PREFIX.str_replace('_', '-', $key);
+
+            Project::updateOrCreate(
+                ['slug' => $slug],
+                [
+                    'user_id' => $user->id,
+                    'raw_data' => ['theme_preference' => null] + $this->rawData($demos[$key], 100 + $twinIndex),
+                    'ai_content' => $this->aiContent($demos[$key], null),
+                    'theme' => $this->designPresets->find($key)?->fallbackTheme ?? ProjectTheme::MIDNIGHT,
+                    'design_preset' => null,
+                    'layout' => self::LAYOUTS[$twinIndex % count(self::LAYOUTS)],
+                    'status' => ProjectStatus::COMPLETED,
+                    'generation_error' => null,
+                    'tier' => SiteTier::STANDARD,
+                    'regenerations_count' => 0,
+                    'photos' => null,
+                ],
+            );
+
+            $this->command?->line(sprintf('%-12s %s (Бизнес)', $key, route('site.show', $slug)));
         }
     }
 
@@ -131,11 +167,12 @@ class DesignPresetDemoSeeder extends Seeder
      * Контент, который на реальном сайте пишет ИИ
      *
      * @param  array<string, mixed>  $demo
+     * @param  array<string, mixed>|null  $pro  Блоки Pro: «Почему выбирают меня», гарантии, оффер
      * @return array<string, mixed>
      */
-    private function aiContent(array $demo): array
+    private function aiContent(array $demo, ?array $pro): array
     {
-        return [
+        $content = [
             'hero' => ['headline' => $demo['hero'][0], 'subheadline' => $demo['hero'][1], 'cta_button' => $demo['hero'][2]],
             'services' => array_map(
                 fn (array $service): array => ['title' => $service[0], 'description' => $service[3], 'icon' => $service[2]],
@@ -148,6 +185,18 @@ class DesignPresetDemoSeeder extends Seeder
             ],
             'faq' => array_map(fn (array $item): array => ['question' => $item[0], 'answer' => $item[1]], $demo['faq']),
             'seo' => ['title' => $demo['seo'][0], 'description' => $demo['seo'][1]],
+        ];
+
+        if ($pro === null) {
+            return $content;
+        }
+
+        $items = fn (array $pairs): array => array_map(fn (array $item): array => ['title' => $item[0], 'text' => $item[1]], $pairs);
+
+        return $content + [
+            'advantages' => ['title' => $pro['advantages'][0], 'items' => $items($pro['advantages'][1])],
+            'guarantees' => ['title' => $pro['guarantees'][0], 'items' => $items($pro['guarantees'][1])],
+            'offer' => ['title' => $pro['offer'][0], 'text' => $pro['offer'][1]],
         ];
     }
 }

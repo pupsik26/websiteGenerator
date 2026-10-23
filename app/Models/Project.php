@@ -262,7 +262,6 @@ class Project extends Model
         $layout = [];
 
         foreach ($pattern as $block => $variants) {
-            $variants = array_values($variants);
             $index = $variants === [] ? 0 : crc32($this->id.'-'.$block) % count($variants);
             $layout[] = $block.'-'.($variants[$index] ?? SiteBlock::DEFAULT_VARIANT);
         }
