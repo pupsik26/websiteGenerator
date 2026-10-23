@@ -81,6 +81,10 @@ class TierShowcaseTest extends TestCase
         $newOnPremium = array_column(array_filter($cards[2]['features'], fn (array $feature) => $feature['is_new']), 'text');
         $this->assertContains('Сайт виден в поиске: SEO-мета, og-теги', $newOnPremium);
         $this->assertContains('Счётчики, карусель, премиум-hero', $newOnPremium);
+        $this->assertContains('Дизайн под вашу нишу: цвета, шрифты, стиль', $newOnPremium);
+        $this->assertNotContains('ИИ подбирает тему под нишу', array_column($cards[2]['features'], 'text'));
+        $this->assertNotContains('Дизайн под вашу нишу: цвета, шрифты, стиль', array_column($cards[0]['features'], 'text'));
+        $this->assertNotContains('Дизайн под вашу нишу: цвета, шрифты, стиль', array_column($cards[1]['features'], 'text'));
         $this->assertNotContains('Форма заявок в Telegram', $newOnPremium);
         $this->assertNotContains('Всё из тарифа «Бизнес»', $newOnPremium);
     }
