@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\DTO\DesignPreset;
+use App\DTO\ProjectData;
 use App\Enums\ProjectTheme;
 
 /**
@@ -89,6 +90,14 @@ class DesignPresetService
         $ranked = $this->rankByNiche($text);
 
         return array_key_first($ranked);
+    }
+
+    /**
+     * Текст для подбора по нише: сфера (у старых проектов без сферы — имя) и названия услуг
+     */
+    public function nicheText(ProjectData $data): string
+    {
+        return implode(' ', [$data->niche !== '' ? $data->niche : $data->name, ...$data->serviceTitles()]);
     }
 
     /**

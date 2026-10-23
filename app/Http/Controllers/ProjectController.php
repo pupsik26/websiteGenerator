@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\DTO\ProjectData;
+use App\Http\Requests\ChangeDesignPresetRequest;
 use App\Http\Requests\ChangeTierRequest;
 use App\Http\Requests\ProjectActionRequest;
 use App\Http\Requests\StoreProjectRequest;
@@ -77,6 +78,16 @@ class ProjectController extends Controller
     public function changeTier(ChangeTierRequest $request, Project $project): JsonResponse
     {
         $project = $this->projectService->changeTier($project, $request->targetTier());
+
+        return response()->json(['success' => true, 'project' => $this->profileService->card($project)]);
+    }
+
+    /**
+     * Смена стиля (дизайн-пресета) готового сайта на Pro: без перегенерации и без траты лимита повторов
+     */
+    public function changeDesignPreset(ChangeDesignPresetRequest $request, Project $project): JsonResponse
+    {
+        $project = $this->projectService->changeDesignPreset($project, $request->presetKey());
 
         return response()->json(['success' => true, 'project' => $this->profileService->card($project)]);
     }

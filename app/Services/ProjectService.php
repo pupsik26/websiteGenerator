@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\DTO\DesignPreset;
 use App\DTO\ProjectData;
 use App\Enums\AnalyticsEventType;
 use App\Enums\ProjectStatus;
@@ -23,6 +24,7 @@ readonly class ProjectService
         private AnalyticsService $analytics,
         private TierService $tiers,
         private PhotoService $photos,
+        private DesignPresetService $designPresets,
     ) {}
 
     /**
@@ -145,6 +147,49 @@ readonly class ProjectService
             $project->user,
             $project,
             ['from' => $previousTier->value, 'to' => $target->value],
+        );
+
+        return $project;
+    }
+
+    /**
+     * Смена дизайн-пресета готового сайта без запроса к ИИ: лимит перегенераций не тратится.
+     * Нужен видимый уровень с пресетами (у проекта и у владельца) и ключ из вариантов для этого сайта.
+     * Вместе с пресетом меняется theme — его fallback_theme на случай окончания подписки.
+     */
+    public function changeDesignPreset(Project $project, string $key): Project
+    {
+        if (! $this->tiers->settings($project->visibleTier())->designPresets) {
+            throw TierLimitException::designPresetsUnavailable();
+        }
+
+        if (! $project->isCompleted()) {
+            throw TierLimitException::siteNotReady();
+        }
+
+        $preset = $this->designPresets->find($key);
+        $allowed = array_map(
+            fn (DesignPreset $option): string => $option->key,
+            $this->designPresets->suggestionsFor($project->design_preset, $this->designPresets->nicheText(ProjectData::fromArray($project->raw_data))),
+        );
+
+        if ($preset === null || ! in_array($key, $allowed, true)) {
+            throw TierLimitException::unknownDesignPreset();
+        }
+
+        $previous = $project->design_preset;
+
+        if ($previous === $key) {
+            return $project;
+        }
+
+        $project->update(['design_preset' => $preset->key, 'theme' => $preset->fallbackTheme]);
+
+        $this->analytics->record(
+            AnalyticsEventType::DESIGN_PRESET_CHANGED,
+            $project->user,
+            $project,
+            ['from' => $previous, 'to' => $preset->key],
         );
 
         return $project;

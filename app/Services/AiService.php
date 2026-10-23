@@ -174,9 +174,7 @@ class AiService
             return $key;
         }
 
-        $nicheText = implode(' ', [$input->niche !== '' ? $input->niche : $input->name, ...$input->serviceTitles()]);
-
-        return $this->designPresets->matchByNiche($nicheText) ?? $this->designPresets->default()->key;
+        return $this->designPresets->matchByNiche($this->designPresets->nicheText($input)) ?? $this->designPresets->default()->key;
     }
 
     /**
