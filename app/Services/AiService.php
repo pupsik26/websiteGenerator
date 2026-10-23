@@ -129,6 +129,27 @@ class AiService
             }
         }
 
+        foreach ([SiteBlock::ADVANTAGES->value => [3, 4, 'Почему выбирают меня'], SiteBlock::GUARANTEES->value => [2, 3, 'Мои гарантии']] as $key => [$min, $max, $defaultTitle]) {
+            if (! $settings->allowsBlock(SiteBlock::from($key))) {
+                continue;
+            }
+
+            $items = $this->normalizeItems($data[$key]['items'] ?? null, ['title', 'text'], $max);
+
+            if (count($items) >= $min) {
+                $extra[$key] = ['title' => $this->cleanString($data[$key]['title'] ?? null) ?? $defaultTitle, 'items' => $items];
+            }
+        }
+
+        if ($settings->allowsBlock(SiteBlock::OFFER)) {
+            $offerTitle = $this->cleanString($data['offer']['title'] ?? null);
+            $offerText = $this->cleanString($data['offer']['text'] ?? null);
+
+            if ($offerTitle !== null && $offerText !== null) {
+                $extra['offer'] = ['title' => mb_substr($offerTitle, 0, 80), 'text' => mb_substr($offerText, 0, 240)];
+            }
+        }
+
         if ($settings->seo) {
             $title = $this->cleanString($data['seo']['title'] ?? null);
             $description = $this->cleanString($data['seo']['description'] ?? null);

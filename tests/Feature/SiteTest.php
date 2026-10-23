@@ -296,4 +296,27 @@ class SiteTest extends TestCase
             ->assertSee('<body data-style="classic">', false)
             ->assertDontSee('data-decor', false);
     }
+
+    public function test_pro_blocks_from_ai_are_shown_only_on_premium_visible_tier(): void
+    {
+        $project = $this->project(['tier' => SiteTier::PREMIUM]);
+        $project->update(['ai_content' => $project->ai_content + [
+            'advantages' => ['title' => 'Почему выбирают меня', 'items' => [
+                ['title' => 'Работаю сам', 'text' => 'Без субподрядчиков.'],
+                ['title' => 'Смета заранее', 'text' => 'Цена до начала работ.'],
+                ['title' => 'Убираю за собой', 'text' => 'Мусор вывожу сам.'],
+            ]],
+            'guarantees' => ['title' => 'Мои гарантии', 'items' => [
+                ['title' => 'Честная цена', 'text' => 'Не меняется по ходу работ.'],
+                ['title' => 'Исправлю недочёты', 'text' => 'Приеду и доделаю.'],
+            ]],
+            'offer' => ['title' => 'Обсудим ваш ремонт', 'text' => 'Позвоните, подскажу, с чего начать.'],
+        ]]);
+
+        config(['billing.test_tier' => 'premium']);
+        $this->get('/site/ivan-test')->assertSee('Смета заранее')->assertSee('Исправлю недочёты')->assertSee('Обсудим ваш ремонт');
+
+        config(['billing.test_tier' => 'standard']);
+        $this->get('/site/ivan-test')->assertDontSee('Смета заранее')->assertDontSee('Исправлю недочёты')->assertDontSee('Обсудим ваш ремонт');
+    }
 }

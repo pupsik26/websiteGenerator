@@ -67,7 +67,8 @@ class AiServiceTest extends TestCase
             maxServices: $tier === SiteTier::PREMIUM ? 6 : 4,
             variants: $paid,
             seo: $tier === SiteTier::PREMIUM,
-            blocks: $paid ? ['prices' => true, 'reviews' => true, 'process' => true, 'faq' => true, 'gallery' => true, 'coverage' => true] : [],
+            blocks: ($paid ? ['prices' => true, 'reviews' => true, 'process' => true, 'faq' => true, 'gallery' => true, 'coverage' => true] : [])
+                + ($tier === SiteTier::PREMIUM ? ['advantages' => true, 'guarantees' => true, 'offer' => true] : []),
             designPresets: $designPresets,
         );
     }
@@ -465,5 +466,38 @@ class AiServiceTest extends TestCase
             ->generateLandingContent($data, $this->settings(SiteTier::PREMIUM, designPresets: true));
 
         $this->assertSame('neutral', $result['design_preset']);
+    }
+
+    public function test_premium_returns_advantages_guarantees_and_offer_and_drops_too_short_lists(): void
+    {
+        $items = fn (int $count): array => array_map(fn (int $i): array => ['title' => "Пункт {$i}", 'text' => 'Пояснение'], range(1, $count));
+        $content = $this->paidContent() + [
+            'advantages' => ['title' => 'Почему я', 'items' => $items(5)],
+            'guarantees' => ['title' => 'Гарантии', 'items' => $items(1)],
+            'offer' => ['title' => 'Обсудим ваш ремонт', 'text' => 'Позвоните — подскажу, с чего начать.'],
+        ];
+        $service = $this->service(json_encode($content));
+
+        $premium = $service->generateLandingContent($this->projectData(), $this->settings(SiteTier::PREMIUM));
+        $standard = $service->generateLandingContent($this->projectData(), $this->settings(SiteTier::STANDARD));
+
+        $this->assertSame('Почему я', $premium['advantages']['title']);
+        $this->assertCount(4, $premium['advantages']['items']);
+        $this->assertArrayNotHasKey('guarantees', $premium);
+        $this->assertSame('Обсудим ваш ремонт', $premium['offer']['title']);
+        $this->assertArrayNotHasKey('advantages', $standard);
+        $this->assertArrayNotHasKey('offer', $standard);
+    }
+
+    public function test_only_premium_prompt_asks_for_advantages_guarantees_and_offer(): void
+    {
+        $premium = $this->promptBuilder()->buildForLanding($this->projectData(), $this->settings(SiteTier::PREMIUM));
+        $standard = $this->promptBuilder()->buildForLanding($this->projectData(), $this->settings(SiteTier::STANDARD));
+
+        foreach (['"advantages"', '"guarantees"', '"offer"'] as $field) {
+            $this->assertStringContainsString($field, $premium);
+            $this->assertStringNotContainsString($field, $standard);
+        }
+        $this->assertStringContainsString('не обещай скидок', $premium);
     }
 }
