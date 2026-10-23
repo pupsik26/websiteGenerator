@@ -638,7 +638,7 @@ return [
                 'muted' => '#CBD5E1',
                 'border' => '#374151',
             ],
-            'fonts' => 'tech',
+            'fonts' => 'corporate',
             'style' => 'sharp',
             'fallback_theme' => 'midnight',
         ],
@@ -876,6 +876,6 @@ return [
         'soft' => ['source' => 'Soft UI Evolution', 'radius' => '28px', 'radius_btn' => '999px', 'shadow' => '0 18px 40px -24px rgba(15, 23, 42, 0.35)', 'heading_weight' => 700],
         'classic' => ['source' => 'Minimalism & Swiss Style', 'radius' => '20px', 'radius_btn' => '14px', 'shadow' => 'none', 'heading_weight' => 800],
         'sharp' => ['source' => 'Flat Design', 'radius' => '6px', 'radius_btn' => '4px', 'shadow' => 'none', 'heading_weight' => 700],
-        'bold' => ['source' => 'Bold Typography / Neo Brutalism', 'radius' => '16px', 'radius_btn' => '12px', 'shadow' => '6px 6px 0 0 color-mix(in srgb, var(--text-color) 85%, transparent)', 'heading_weight' => 900],
+        'bold' => ['source' => 'Bold Typography / Neo Brutalism', 'radius' => '16px', 'radius_btn' => '12px', 'shadow' => '6px 6px 0 0 var(--accent-color)', 'heading_weight' => 900],
     ],
 ];
