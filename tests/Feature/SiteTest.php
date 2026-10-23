@@ -270,4 +270,30 @@ class SiteTest extends TestCase
             ->assertDontSee('--cta-color', false)
             ->assertDontSee('data-style', false);
     }
+
+    public function test_pro_design_takes_block_order_and_variants_from_preset_pattern(): void
+    {
+        config(['billing.test_tier' => 'premium']);
+        $project = $this->project(['tier' => SiteTier::PREMIUM, 'design_preset' => 'lawyer', 'theme' => ProjectTheme::MONO]);
+
+        $sections = $project->fresh()->sections();
+        $variants = array_column($sections, 'variant', 'name');
+
+        $this->assertSame(['hero', 'services', 'about', 'lead', 'contacts'], array_column($sections, 'name'));
+        $this->assertContains($variants['hero'], config('design_presets.patterns.trust.hero'));
+        $this->assertContains($variants['about'], config('design_presets.patterns.trust.about'));
+        $this->assertSame($sections, $project->fresh()->sections());
+        $this->get('/site/ivan-test')->assertSee('data-decor="lines"', false);
+    }
+
+    public function test_preset_pattern_and_decor_are_not_used_without_pro_design(): void
+    {
+        config(['billing.test_tier' => 'premium', 'billing.tiers.premium.pro_design' => false]);
+        $project = $this->project(['tier' => SiteTier::PREMIUM, 'design_preset' => 'lawyer', 'theme' => ProjectTheme::MONO]);
+
+        $this->assertSame(['hero', 'about', 'services', 'lead', 'contacts'], array_column($project->fresh()->sections(), 'name'));
+        $this->get('/site/ivan-test')
+            ->assertSee('<body data-style="classic">', false)
+            ->assertDontSee('data-decor', false);
+    }
 }

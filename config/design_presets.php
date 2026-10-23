@@ -1024,7 +1024,7 @@ return [
         ],
         // Витрина: эмоция и работы (интерьер, фото, свадьбы, украшения)
         'showcase' => [
-            'hero' => ['e', 'b', 'd'], 'about' => ['c', 'b'], 'gallery' => ['c'], 'services' => ['c'], 'prices' => ['c'],
+            'hero' => ['e', 'b', 'd'], 'about' => ['c', 'b'], 'stats' => ['a'], 'gallery' => ['c'], 'services' => ['c'], 'prices' => ['c'],
             'reviews' => ['c'], 'offer' => ['a'], 'process' => ['c', 'a'], 'faq' => ['a'], 'coverage' => ['a'], 'contacts' => ['a'],
         ],
         // Услуга с выездом: оффер и цены сразу (мастера, ремонт, авто, клининг)
@@ -1035,7 +1035,7 @@ return [
         ],
         // Забота: личность мастера и мягкий тон (красота, йога, психолог, дети)
         'care' => [
-            'hero' => ['e', 'd', 'b'], 'about' => ['c', 'b'], 'services' => ['c', 'b'], 'offer' => ['a'], 'reviews' => ['c'],
+            'hero' => ['e', 'd', 'b'], 'about' => ['c', 'b'], 'stats' => ['a'], 'services' => ['c', 'b'], 'offer' => ['a'], 'reviews' => ['c'],
             'gallery' => ['c'], 'process' => ['c'], 'prices' => ['c'], 'faq' => ['a'], 'coverage' => ['a'], 'contacts' => ['a'],
         ],
         // Энергия: цифры и результат (фитнес, праздники, IT, обучение)

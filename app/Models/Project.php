@@ -168,6 +168,7 @@ class Project extends Model
      * На простом видимом уровне вариант всегда "a". Отбрасываются неизвестные блоки, блоки, не доступные на
      * видимом уровне, и блоки без данных. Блоки с данными, которых нет в layout, добавляются перед контактами.
      * Контакты выводятся всегда и стоят последними.
+     * На Pro с пресетом (pro_design) порядок и варианты берутся из паттерна пресета, а не из layout от ИИ.
      *
      * @return list<array{name: string, variant: string}>
      */
@@ -175,8 +176,10 @@ class Project extends Model
     {
         $settings = app(TierService::class)->settings($this->visibleTier());
         $sections = [];
+        $preset = $this->proDesignPreset();
+        $layout = $preset && $preset->pattern !== [] ? $this->patternLayout($preset->pattern) : ($this->layout ?: self::SECTIONS);
 
-        foreach ((array) ($this->layout ?: self::SECTIONS) as $entry) {
+        foreach ((array) $layout as $entry) {
             [$name, $variant] = array_pad(explode('-', (string) $entry, 2), 2, null);
             $block = SiteBlock::tryFrom($name);
 
@@ -215,6 +218,26 @@ class Project extends Model
         $sections[SiteBlock::CONTACTS->value] = ['name' => SiteBlock::CONTACTS->value, 'variant' => SiteBlock::DEFAULT_VARIANT];
 
         return array_values($sections);
+    }
+
+    /**
+     * Layout по паттерну пресета: блоки в порядке паттерна, вариант каждого выбирается из списка паттерна
+     * по ID проекта. Выбор стабилен для сайта, но у сайтов одной ниши получаются разные варианты.
+     *
+     * @param  array<string, list<string>>  $pattern
+     * @return list<string>
+     */
+    private function patternLayout(array $pattern): array
+    {
+        $layout = [];
+
+        foreach ($pattern as $block => $variants) {
+            $variants = array_values($variants);
+            $index = $variants === [] ? 0 : crc32($this->id.'-'.$block) % count($variants);
+            $layout[] = $block.'-'.($variants[$index] ?? SiteBlock::DEFAULT_VARIANT);
+        }
+
+        return $layout;
     }
 
     /**
