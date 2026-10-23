@@ -23,13 +23,27 @@ class SiteController extends Controller
             // Индексируются только сайты сложного уровня; остальным запрет и в заголовке
             return response()
                 ->view('site.show', compact('project'))
-                ->header('X-Robots-Tag', $project->hasSeoMeta() ? 'index,follow' : 'noindex,nofollow');
+                ->header('X-Robots-Tag', $project->isIndexable() ? 'index,follow' : 'noindex,nofollow');
         }
 
         // Ссылку могли открыть раньше, чем закончилась генерация:
         // показываем страницу ожидания (или ошибку), а не голый 404
         return response()
             ->view('site.pending', compact('project'), $project->isFailed() ? 404 : 200)
+            ->header('X-Robots-Tag', 'noindex');
+    }
+
+    /**
+     * Политика обработки персональных данных из формы заявки конкретного сайта
+     */
+    public function privacy(string $slug): Response
+    {
+        $project = Project::where('slug', $slug)->firstOrFail();
+
+        abort_unless($project->isCompleted(), 404);
+
+        return response()
+            ->view('site.privacy', compact('project'))
             ->header('X-Robots-Tag', 'noindex');
     }
 }

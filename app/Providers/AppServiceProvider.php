@@ -105,6 +105,17 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        // Обратная связь уходит владельцу в Telegram: немного сообщений с одного пользователя
+        RateLimiter::for('feedback', function (Request $request) {
+            $telegramUserId = $request->attributes->get(ValidateTelegramInitData::ATTRIBUTE)['id'] ?? null;
+            $key = $telegramUserId ? 'tg:'.$telegramUserId : 'ip:'.$request->ip();
+
+            return [
+                Limit::perMinute(2)->by($key),
+                Limit::perDay(10)->by($key),
+            ];
+        });
+
         // Счёт создаёт запрос к Telegram API, поэтому лимит по пользователю
         RateLimiter::for('billing-invoice', function (Request $request) {
             $telegramUserId = $request->attributes->get(ValidateTelegramInitData::ATTRIBUTE)['id'] ?? null;

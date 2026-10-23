@@ -30,6 +30,11 @@ class SitemapService
     {
         $urls = '';
 
+        // На время теста индексация выключена: карта сайта пустая
+        if (! config('app.sites_indexing')) {
+            return $this->wrap($urls);
+        }
+
         Project::completed()
             ->with('user')
             ->whereIn('tier', array_map(
@@ -38,7 +43,7 @@ class SitemapService
             ))
             ->orderBy('id')
             ->each(function (Project $project) use (&$urls): void {
-                if (! $project->hasSeoMeta()) {
+                if (! $project->isIndexable()) {
                     return;
                 }
 
@@ -49,6 +54,11 @@ class SitemapService
                     ."  </url>\n";
             });
 
+        return $this->wrap($urls);
+    }
+
+    private function wrap(string $urls): string
+    {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
             ."<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n{$urls}</urlset>\n";
     }

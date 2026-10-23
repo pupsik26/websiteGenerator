@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\BillingController;
+use App\Http\Controllers\FeedbackController;
 use App\Http\Controllers\MiniAppController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProjectController;
@@ -42,6 +43,10 @@ Route::post('/projects/{project}/upgrade', [ProjectController::class, 'upgrade']
 // Смена стиля сайта на Pro (без перегенерации): сначала initData, потом лимит по ID пользователя Telegram
 Route::post('/projects/{project}/design-preset', [ProjectController::class, 'changeDesignPreset'])
     ->middleware(['telegram.initdata', 'throttle:project-action']);
+
+// Обратная связь о сервисе из Mini App: сначала initData, потом лимит по ID пользователя Telegram
+Route::post('/feedback', [FeedbackController::class, 'store'])
+    ->middleware(['telegram.initdata', 'throttle:feedback']);
 
 // Счёт на покупку уровня: сначала initData, потом лимит по ID пользователя Telegram
 Route::post('/billing/invoice', [BillingController::class, 'invoice'])

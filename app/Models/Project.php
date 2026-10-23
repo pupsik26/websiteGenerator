@@ -544,6 +544,15 @@ class Project extends Model
     }
 
     /**
+     * Можно ли индексировать сайт: уровень даёт SEO и индексация включена глобально (app.sites_indexing).
+     * SEO-заголовок и описание выводятся и при выключенной индексации.
+     */
+    public function isIndexable(): bool
+    {
+        return $this->hasSeoMeta() && (bool) config('app.sites_indexing');
+    }
+
+    /**
      * Заголовок страницы: SEO-title от ИИ на сложном видимом уровне, иначе по имени и сфере
      */
     public function seoTitle(): string

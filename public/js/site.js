@@ -160,11 +160,17 @@
                 name: form.elements.name.value.trim(),
                 phone: form.elements.phone.value.trim(),
                 message: form.elements.message.value.trim(),
+                consent: form.elements.consent.checked,
                 website: form.elements.website.value
             };
 
             if (!data.name || !data.phone) {
                 show('error', 'Укажите имя и телефон');
+                return;
+            }
+
+            if (!data.consent) {
+                show('error', 'Подтвердите согласие на обработку персональных данных');
                 return;
             }
 

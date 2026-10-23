@@ -695,9 +695,13 @@ document.addEventListener('DOMContentLoaded', () => {
         card.append(top, el('p', 'site-meta', `Вид сайта: ${project.visible_tier_label}`));
 
         if (project.status === 'completed') {
-            card.append(project.is_indexed
-                ? el('p', 'site-index is-indexed', '✓ Индексируется в поиске')
-                : el('p', 'site-index', 'Не индексируется — доступно на тарифе Pro'));
+            if (project.is_indexed) {
+                card.append(el('p', 'site-index is-indexed', '✓ Индексируется в поиске'));
+            } else if (project.indexing_paused) {
+                card.append(el('p', 'site-index', 'Индексация в поиске включится после тестового периода'));
+            } else {
+                card.append(el('p', 'site-index', 'Не индексируется — доступно на тарифе Pro'));
+            }
         }
 
         if (project.status === 'completed') card.append(renderViews(project.views));
@@ -833,6 +837,40 @@ document.addEventListener('DOMContentLoaded', () => {
             stopPolling();
         } else if (activeTab === 'profile') {
             loadProfile();
+        }
+    });
+
+    // Обратная связь о сервисе
+    const feedbackText = document.getElementById('feedbackText');
+    const feedbackSend = document.getElementById('feedbackSend');
+    const feedbackStatus = document.getElementById('feedbackStatus');
+
+    feedbackSend?.addEventListener('click', async () => {
+        const message = feedbackText.value.trim();
+        if (message.length < 3) {
+            feedbackStatus.textContent = 'Напишите пару слов о том, что понравилось или что улучшить.';
+            return;
+        }
+
+        feedbackSend.disabled = true;
+        feedbackStatus.textContent = 'Отправляем...';
+        try {
+            const response = await fetch('/api/feedback', {
+                method: 'POST',
+                headers: { ...authHeaders, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message }),
+            });
+            const result = await response.json().catch(() => ({}));
+
+            if (response.status === 429) throw new Error('Слишком много сообщений. Попробуйте позже.');
+            if (!response.ok) throw new Error(result?.message || 'Ошибка сервера');
+
+            feedbackText.value = '';
+            feedbackStatus.textContent = 'Спасибо! Сообщение отправлено.';
+        } catch (error) {
+            feedbackStatus.textContent = 'Не отправилось: ' + error.message;
+        } finally {
+            feedbackSend.disabled = false;
         }
     });
 

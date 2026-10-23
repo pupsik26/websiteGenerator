@@ -21,6 +21,8 @@ class SiteLeadRequest extends FormRequest
             'name' => ['required', 'string', 'max:100'],
             'phone' => ['required', 'string', 'max:20', 'regex:/^[\+]?[0-9\s\-\(\)]+$/'],
             'message' => ['nullable', 'string', 'max:1000'],
+            // Согласие на обработку персональных данных (152-ФЗ)
+            'consent' => ['accepted'],
             // Honeypot: настоящий посетитель поле не видит и не заполняет
             'website' => ['nullable', 'string'],
         ];
@@ -46,6 +48,7 @@ class SiteLeadRequest extends FormRequest
             'phone.regex' => 'Телефон должен быть в формате +79991234567',
             'phone.max' => 'Телефон не должен превышать 20 символов',
             'message.max' => 'Сообщение не должно превышать 1000 символов',
+            'consent.accepted' => 'Подтвердите согласие на обработку персональных данных',
         ];
     }
 }

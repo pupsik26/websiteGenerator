@@ -151,7 +151,8 @@ readonly class ProfileService
             'tier_label' => $project->tier->label(),
             'visible_tier' => $visible->value,
             'visible_tier_label' => $visible->label(),
-            'is_indexed' => $project->isCompleted() && $this->tiers->settings($visible)->seo,
+            'is_indexed' => $project->isCompleted() && $this->tiers->settings($visible)->seo && config('app.sites_indexing'),
+            'indexing_paused' => $project->isCompleted() && $this->tiers->settings($visible)->seo && ! config('app.sites_indexing'),
             'views' => $views,
             'design' => $this->design($project, $visible),
             'regenerations' => [
