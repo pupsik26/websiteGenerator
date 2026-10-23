@@ -103,7 +103,7 @@ class ProjectNameAndTierSelectionTest extends TestCase
     public function test_prompt_contains_name_and_niche_for_new_and_legacy_data(): void
     {
         $settings = new TierSettings(SiteTier::BASIC);
-        $builder = new LandingPromptBuilder;
+        $builder = app(LandingPromptBuilder::class);
         $base = ['services' => 'Плитка', 'phone' => '+79991234567', 'city' => 'Москва'];
 
         $new = $builder->buildForLanding(ProjectData::fromArray($base + ['name' => 'Иван', 'niche' => 'ремонт']), $settings);

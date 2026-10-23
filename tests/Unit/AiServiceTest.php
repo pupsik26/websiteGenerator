@@ -11,6 +11,7 @@ use App\Enums\ProjectTheme;
 use App\Enums\SiteIcon;
 use App\Enums\SiteTier;
 use App\Services\AiService;
+use App\Services\DesignPresetService;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -38,10 +39,20 @@ class AiServiceTest extends TestCase
             }
         };
 
-        return new AiService($provider, new LandingPromptBuilder);
+        return new AiService($provider, $this->promptBuilder(), $this->designPresets());
     }
 
-    private function settings(SiteTier $tier = SiteTier::BASIC): TierSettings
+    private function designPresets(): DesignPresetService
+    {
+        return new DesignPresetService(require __DIR__.'/../../config/design_presets.php');
+    }
+
+    private function promptBuilder(): LandingPromptBuilder
+    {
+        return new LandingPromptBuilder($this->designPresets());
+    }
+
+    private function settings(SiteTier $tier = SiteTier::BASIC, bool $designPresets = false): TierSettings
     {
         $paid = $tier->isPaid();
 
@@ -57,6 +68,7 @@ class AiServiceTest extends TestCase
             variants: $paid,
             seo: $tier === SiteTier::PREMIUM,
             blocks: $paid ? ['prices' => true, 'reviews' => true, 'process' => true, 'faq' => true, 'gallery' => true, 'coverage' => true] : [],
+            designPresets: $designPresets,
         );
     }
 
@@ -185,7 +197,7 @@ class AiServiceTest extends TestCase
 
     public function test_prompt_lists_icon_keys_instead_of_emoji(): void
     {
-        $prompt = (new LandingPromptBuilder)->buildForLanding($this->projectData(), $this->settings());
+        $prompt = $this->promptBuilder()->buildForLanding($this->projectData(), $this->settings());
 
         foreach (SiteIcon::serviceKeys() as $key) {
             $this->assertStringContainsString($key, $prompt);
@@ -251,7 +263,7 @@ class AiServiceTest extends TestCase
 
     public function test_prompt_asks_for_no_more_services_than_given(): void
     {
-        $prompt = (new LandingPromptBuilder)->buildForLanding($this->projectData(), $this->settings());
+        $prompt = $this->promptBuilder()->buildForLanding($this->projectData(), $this->settings());
 
         $this->assertStringContainsString('РОВНО 2', $prompt);
         $this->assertStringContainsString('  1. Плитка', $prompt);
@@ -263,7 +275,7 @@ class AiServiceTest extends TestCase
     public function test_prompt_lists_only_services_within_tier_limit(): void
     {
         $titles = ['Раз', 'Два', 'Три', 'Четыре', 'Пять'];
-        $prompt = (new LandingPromptBuilder)->buildForLanding($this->projectData(null, $titles), $this->settings(SiteTier::STANDARD));
+        $prompt = $this->promptBuilder()->buildForLanding($this->projectData(null, $titles), $this->settings(SiteTier::STANDARD));
 
         $this->assertStringContainsString('РОВНО 4', $prompt);
         $this->assertStringContainsString('  4. Четыре', $prompt);
@@ -383,8 +395,8 @@ class AiServiceTest extends TestCase
 
     public function test_paid_prompt_asks_for_extra_blocks_and_forbids_inventing_user_data(): void
     {
-        $basic = (new LandingPromptBuilder)->buildForLanding($this->projectData('ai'), $this->settings());
-        $premium = (new LandingPromptBuilder)->buildForLanding($this->projectData('ai'), $this->settings(SiteTier::PREMIUM));
+        $basic = $this->promptBuilder()->buildForLanding($this->projectData('ai'), $this->settings());
+        $premium = $this->promptBuilder()->buildForLanding($this->projectData('ai'), $this->settings(SiteTier::PREMIUM));
 
         $this->assertStringNotContainsString('"faq"', $basic);
         $this->assertStringNotContainsString('"seo"', $basic);
@@ -395,5 +407,63 @@ class AiServiceTest extends TestCase
         $this->assertStringContainsString('РОВНО 2', $premium);
         $this->assertStringContainsString('Стаж: 12 лет', $premium);
         $this->assertStringContainsString('Цены, отзывы, график работы и район выезда в JSON НЕ добавляй', $premium);
+    }
+
+    public function test_premium_prompt_asks_design_preset_instead_of_theme_only_for_ai_choice(): void
+    {
+        $settings = $this->settings(SiteTier::PREMIUM, designPresets: true);
+
+        $aiChoice = $this->promptBuilder()->buildForLanding($this->projectData('ai'), $settings);
+        $ownTheme = $this->promptBuilder()->buildForLanding($this->projectData('ocean'), $settings);
+
+        $this->assertStringContainsString('"design_preset"', $aiChoice);
+        $this->assertStringContainsString('- florist — Флорист: флорист, цветы', $aiChoice);
+        $this->assertStringNotContainsString('"theme"', $aiChoice);
+        $this->assertStringNotContainsString('"design_preset"', $ownTheme);
+        $this->assertStringNotContainsString('"theme"', $ownTheme);
+    }
+
+    public function test_known_design_preset_from_ai_is_returned_instead_of_theme(): void
+    {
+        $content = $this->paidContent() + ['design_preset' => ' Florist '];
+
+        $result = $this->service(json_encode($content))
+            ->generateLandingContent($this->projectData('ai'), $this->settings(SiteTier::PREMIUM, designPresets: true));
+
+        $this->assertSame('florist', $result['design_preset']);
+        $this->assertArrayNotHasKey('theme', $result);
+    }
+
+    public function test_unknown_design_preset_is_matched_by_niche_words(): void
+    {
+        $content = $this->paidContent() + ['design_preset' => 'neon'];
+        $data = ProjectData::fromArray([
+            'name_niche' => 'Анна, мастер маникюра',
+            'services' => [['title' => 'Покрытие гель-лаком', 'price_from' => null]],
+            'phone' => '+79991234567',
+            'city' => 'Москва',
+            'theme_preference' => 'ai',
+        ]);
+
+        $result = $this->service(json_encode($content))
+            ->generateLandingContent($data, $this->settings(SiteTier::PREMIUM, designPresets: true));
+
+        $this->assertSame('beauty', $result['design_preset']);
+    }
+
+    public function test_missing_design_preset_without_niche_match_falls_back_to_default(): void
+    {
+        $data = ProjectData::fromArray([
+            'name_niche' => 'Пётр, зельеварение',
+            'services' => [['title' => 'Зелья', 'price_from' => null]],
+            'phone' => '+79991234567',
+            'city' => 'Москва',
+            'theme_preference' => 'ai',
+        ]);
+
+        $result = $this->service(json_encode($this->paidContent()))
+            ->generateLandingContent($data, $this->settings(SiteTier::PREMIUM, designPresets: true));
+
+        $this->assertSame('neutral', $result['design_preset']);
     }
 }

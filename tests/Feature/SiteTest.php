@@ -232,4 +232,42 @@ class SiteTest extends TestCase
         $this->assertCount(config('billing.tiers.standard.max_services'), $project->fresh()->visibleServices());
         $this->get('/site/ivan-test')->assertSee('<title>Иван, ремонт | Официальный сайт</title>', false);
     }
+
+    public function test_premium_site_outputs_design_preset_variables_fonts_and_style(): void
+    {
+        config(['billing.test_tier' => 'premium']);
+        $this->project(['tier' => SiteTier::PREMIUM, 'design_preset' => 'florist', 'theme' => ProjectTheme::FOREST]);
+
+        $this->get('/site/ivan-test')
+            ->assertOk()
+            ->assertSee('--cta-color: #EC4899;', false)
+            ->assertSee("--font-heading: 'Playfair Display', Georgia, 'Times New Roman', serif;", false)
+            ->assertSee('css/fonts/elegant.css', false)
+            ->assertSee('<body data-style="soft">', false);
+    }
+
+    public function test_design_preset_is_hidden_when_visible_tier_drops_below_premium(): void
+    {
+        config(['billing.test_tier' => 'standard']);
+        $this->project(['tier' => SiteTier::PREMIUM, 'design_preset' => 'florist', 'theme' => ProjectTheme::FOREST]);
+
+        $this->get('/site/ivan-test')
+            ->assertOk()
+            ->assertSee('--accent-color: '.ProjectTheme::FOREST->colors()['accent'].';', false)
+            ->assertDontSee('--cta-color', false)
+            ->assertDontSee('css/fonts/', false)
+            ->assertDontSee('data-style', false);
+    }
+
+    public function test_site_without_design_preset_renders_only_theme_variables(): void
+    {
+        config(['billing.test_tier' => 'premium']);
+        $this->project(['tier' => SiteTier::PREMIUM]);
+
+        $this->get('/site/ivan-test')
+            ->assertOk()
+            ->assertSee('--accent-color: '.ProjectTheme::OCEAN->colors()['accent'].';', false)
+            ->assertDontSee('--cta-color', false)
+            ->assertDontSee('data-style', false);
+    }
 }

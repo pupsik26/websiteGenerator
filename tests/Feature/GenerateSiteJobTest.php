@@ -95,30 +95,86 @@ class GenerateSiteJobTest extends TestCase
         $this->assertLessThan(config('queue.connections.database.retry_after'), $job->timeout);
     }
 
-    public function test_premium_generation_saves_layout_and_ai_theme_outside_content(): void
+    public function test_premium_ai_choice_saves_design_preset_its_fallback_theme_and_layout_outside_content(): void
     {
-        $project = $this->project();
-        $project->update([
-            'tier' => SiteTier::PREMIUM,
-            'raw_data' => array_merge($project->raw_data, ['theme_preference' => 'ai']),
-        ]);
-        $this->fakeAi(json_encode([
-            'hero' => ['headline' => 'H', 'subheadline' => 'S', 'cta_button' => 'C'],
-            'services' => [['title' => 'T', 'description' => 'D', 'icon' => 'I']],
-            'about' => ['title' => 'A', 'text' => 'B'],
-            'seo' => ['title' => 'Заголовок', 'description' => 'Описание'],
+        $project = $this->tieredProject(SiteTier::PREMIUM, 'ai');
+        $this->fakeAi(json_encode($this->paidContent() + [
             'layout' => ['hero-c', 'about-a', 'services-b', 'contacts-a'],
-            'theme' => 'forest',
+            'design_preset' => 'florist',
         ]));
-        $this->mock(TelegramService::class)->shouldIgnoreMissing();
+
+        GenerateSiteJob::dispatchSync($project);
+
+        $project->refresh();
+        $this->assertSame('florist', $project->design_preset);
+        $this->assertSame(ProjectTheme::FOREST, $project->theme);
+        $this->assertSame(['hero-c', 'about-a', 'services-b', 'contacts-a'], $project->layout);
+        $this->assertSame('Заголовок', $project->ai_content['seo']['title']);
+        $this->assertArrayNotHasKey('layout', $project->ai_content);
+        $this->assertArrayNotHasKey('design_preset', $project->ai_content);
+    }
+
+    public function test_premium_without_design_presets_flag_keeps_ai_theme(): void
+    {
+        config(['billing.tiers.premium.design_presets' => false]);
+        $project = $this->tieredProject(SiteTier::PREMIUM, 'ai');
+        $this->fakeAi(json_encode($this->paidContent() + ['theme' => 'forest', 'design_preset' => 'florist']));
 
         GenerateSiteJob::dispatchSync($project);
 
         $project->refresh();
         $this->assertSame(ProjectTheme::FOREST, $project->theme);
-        $this->assertSame(['hero-c', 'about-a', 'services-b', 'contacts-a'], $project->layout);
-        $this->assertSame('Заголовок', $project->ai_content['seo']['title']);
-        $this->assertArrayNotHasKey('layout', $project->ai_content);
+        $this->assertNull($project->design_preset);
         $this->assertArrayNotHasKey('theme', $project->ai_content);
+    }
+
+    public function test_regeneration_with_manual_theme_drops_previous_design_preset(): void
+    {
+        $project = $this->tieredProject(SiteTier::PREMIUM, 'ocean');
+        $project->update(['design_preset' => 'florist', 'theme' => ProjectTheme::OCEAN]);
+        $this->fakeAi(json_encode($this->paidContent() + ['design_preset' => 'beauty', 'theme' => 'forest']));
+
+        GenerateSiteJob::dispatchSync($project);
+
+        $project->refresh();
+        $this->assertNull($project->design_preset);
+        $this->assertSame(ProjectTheme::OCEAN, $project->theme);
+    }
+
+    public function test_standard_tier_never_gets_design_preset(): void
+    {
+        $project = $this->tieredProject(SiteTier::STANDARD, 'ai');
+        $this->fakeAi(json_encode($this->paidContent() + ['design_preset' => 'florist', 'theme' => 'forest']));
+
+        GenerateSiteJob::dispatchSync($project);
+
+        $project->refresh();
+        $this->assertNull($project->design_preset);
+        $this->assertSame(ProjectTheme::MIDNIGHT, $project->theme);
+    }
+
+    private function tieredProject(SiteTier $tier, string $themePreference): Project
+    {
+        $project = $this->project();
+        $project->update([
+            'tier' => $tier,
+            'raw_data' => array_merge($project->raw_data, ['theme_preference' => $themePreference]),
+        ]);
+        $this->mock(TelegramService::class)->shouldIgnoreMissing();
+
+        return $project;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function paidContent(): array
+    {
+        return [
+            'hero' => ['headline' => 'H', 'subheadline' => 'S', 'cta_button' => 'C'],
+            'services' => [['title' => 'T', 'description' => 'D', 'icon' => 'I']],
+            'about' => ['title' => 'A', 'text' => 'B'],
+            'seo' => ['title' => 'Заголовок', 'description' => 'Описание'],
+        ];
     }
 }

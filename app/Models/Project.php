@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use App\DTO\DesignPreset;
 use App\DTO\ProjectData;
 use App\Enums\ProjectStatus;
 use App\Enums\ProjectTheme;
 use App\Enums\SiteBlock;
 use App\Enums\SiteTier;
+use App\Services\DesignPresetService;
 use App\Services\TierService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -21,6 +23,7 @@ use Illuminate\Support\Facades\Storage;
  * @property array<string, mixed>|null $ai_content Контент от ИИ
  * @property list<string> $layout
  * @property ProjectStatus $status
+ * @property string|null $design_preset Ключ дизайн-пресета (тариф Pro)
  * @property SiteTier $tier
  * @property int $regenerations_count
  * @property array{master?: string|null, works?: list<string>}|null $photos
@@ -42,6 +45,7 @@ class Project extends Model
         'raw_data',
         'ai_content',
         'theme',
+        'design_preset',
         'layout',
         'status',
         'generation_error',
@@ -100,6 +104,19 @@ class Project extends Model
     public function visibleTier(): SiteTier
     {
         return $this->visibleTierMemo ??= app(TierService::class)->visibleTier($this);
+    }
+
+    /**
+     * Дизайн-пресет, который видит посетитель: только если видимый уровень разрешает пресеты и ключ есть в конфиге.
+     * Иначе null, и сайт показывается в обычной теме (fallback_theme пресета записана в theme при генерации).
+     */
+    public function designPreset(): ?DesignPreset
+    {
+        if (! $this->design_preset || ! app(TierService::class)->settings($this->visibleTier())->designPresets) {
+            return null;
+        }
+
+        return app(DesignPresetService::class)->find($this->design_preset);
     }
 
     /**
