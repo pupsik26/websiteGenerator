@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Enums\ProjectTheme;
+use App\Enums\SiteBlock;
+use App\Enums\SiteIcon;
 use Tests\TestCase;
 
 /**
@@ -58,6 +60,35 @@ class DesignPresetsConfigTest extends TestCase
             $this->assertArrayHasKey($preset['style'], $styles, "{$key}: стиль");
             $this->assertNotNull(ProjectTheme::tryFrom($preset['fallback_theme']), "{$key}: fallback_theme");
             $this->assertLessThanOrEqual(40, mb_strlen($key), "{$key}: ключ влезает в projects.design_preset");
+        }
+    }
+
+    public function test_every_preset_references_existing_decor_pattern_and_service_icons(): void
+    {
+        $decors = config('design_presets.decors');
+        $patterns = config('design_presets.patterns');
+
+        foreach ($this->presets() as $key => $preset) {
+            $this->assertArrayHasKey($preset['decor'], $decors, "{$key}: декор");
+            $this->assertArrayHasKey($preset['pattern'], $patterns, "{$key}: паттерн");
+            $this->assertNotEmpty($preset['illustration'], "{$key}: иллюстрация");
+            $this->assertSame([], array_values(array_diff($preset['illustration'], SiteIcon::serviceKeys())), "{$key}: иконки иллюстрации");
+        }
+    }
+
+    public function test_every_pattern_uses_known_blocks_variants_and_ends_with_contacts(): void
+    {
+        foreach (config('design_presets.patterns') as $key => $pattern) {
+            $this->assertSame(SiteBlock::HERO->value, array_key_first($pattern), "{$key}: первым идёт hero");
+            $this->assertSame(SiteBlock::CONTACTS->value, array_key_last($pattern), "{$key}: последними контакты");
+
+            foreach ($pattern as $block => $variants) {
+                $siteBlock = SiteBlock::tryFrom($block);
+                $this->assertNotNull($siteBlock, "{$key}: блок {$block}");
+                $this->assertFalse($siteBlock->isPlacedBySystem(), "{$key}: {$block} ставит система");
+                $this->assertNotEmpty($variants, "{$key}.{$block}: варианты");
+                $this->assertSame([], array_values(array_diff($variants, $siteBlock->variants())), "{$key}.{$block}: варианты");
+            }
         }
     }
 

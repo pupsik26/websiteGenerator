@@ -20,6 +20,7 @@
     @php
         $colors = $project->theme->colors();
         $designPreset = $project->designPreset();
+        $proDesign = $project->proDesignPreset();
     @endphp
     <style>
         :root {
@@ -56,7 +57,9 @@
         }
     </script>
 </head>
-@if($designPreset)
+@if($proDesign)
+<body data-style="{{ $proDesign->styleKey }}" data-decor="{{ $proDesign->decor }}">
+@elseif($designPreset)
 <body data-style="{{ $designPreset->styleKey }}">
 @else
 <body>

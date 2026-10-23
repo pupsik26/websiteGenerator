@@ -120,6 +120,17 @@ class Project extends Model
     }
 
     /**
+     * Пресет с эксклюзивным оформлением Pro (декор, композиция по паттерну, иллюстрация, шапка):
+     * только если видимый уровень даёт флаг pro_design. Иначе null, и сайт оформляется одним пресетом или темой.
+     */
+    public function proDesignPreset(): ?DesignPreset
+    {
+        $preset = $this->designPreset();
+
+        return $preset && app(TierService::class)->settings($this->visibleTier())->proDesign ? $preset : null;
+    }
+
+    /**
      * Имя владельца. Для старых проектов (поле name_niche) берётся из разбора старого значения.
      */
     public function ownerName(): string
@@ -218,6 +229,9 @@ class Project extends Model
             SiteBlock::REVIEWS => $this->reviews() !== [],
             SiteBlock::PROCESS => $this->processSteps() !== [],
             SiteBlock::FAQ => $this->faq() !== [],
+            SiteBlock::ADVANTAGES => $this->advantages() !== [],
+            SiteBlock::GUARANTEES => $this->guarantees() !== [],
+            SiteBlock::OFFER => $this->offer() !== null,
             SiteBlock::GALLERY => $this->workPhotoUrls() !== [],
             SiteBlock::COVERAGE => filled($this->raw_data['work_schedule'] ?? null) || filled($this->raw_data['service_area'] ?? null),
             default => true,
@@ -297,6 +311,40 @@ class Project extends Model
     public function faq(): array
     {
         return array_values((array) ($this->ai_content['faq'] ?? []));
+    }
+
+    /**
+     * «Почему выбирают меня» (пишет ИИ, тариф Pro)
+     *
+     * @return list<array{title: string, text: string}>
+     */
+    public function advantages(): array
+    {
+        return array_values((array) ($this->ai_content['advantages']['items'] ?? []));
+    }
+
+    /**
+     * Гарантии (пишет ИИ, тариф Pro)
+     *
+     * @return list<array{title: string, text: string}>
+     */
+    public function guarantees(): array
+    {
+        return array_values((array) ($this->ai_content['guarantees']['items'] ?? []));
+    }
+
+    /**
+     * Оффер для первого обращения (пишет ИИ, тариф Pro); null, если ИИ его не прислал
+     *
+     * @return array{title: string, text: string}|null
+     */
+    public function offer(): ?array
+    {
+        $offer = $this->ai_content['offer'] ?? null;
+
+        return is_array($offer) && filled($offer['title'] ?? null) && filled($offer['text'] ?? null)
+            ? ['title' => (string) $offer['title'], 'text' => (string) $offer['text']]
+            : null;
     }
 
     /**

@@ -32,10 +32,12 @@ return [
     |  - max_services: сколько строк услуг можно ввести (и показать на сайте) на уровне; минимум всегда 1;
     |  - blocks: платные блоки (hero, services, about, contacts доступны всегда);
     |  - blocks.stats: счётчики; blocks.lead: форма «Оставить заявку» (заявки уходят владельцу в Telegram);
-    |  - premium_variants: премиум-варианты вёрстки (hero-d, карусель gallery-c);
+    |  - blocks.advantages, blocks.guarantees, blocks.offer: «Почему выбирают меня», гарантии и оффер от ИИ;
+    |  - premium_variants: варианты вёрстки только для Pro (hero-d, hero-e, карусель gallery-c, services/about/prices/reviews/process-c);
     |  - variants: несколько вариантов вёрстки блоков, порядок и варианты подбирает ИИ;
     |  - seo: SEO-мета (title, description) от ИИ;
-    |  - design_presets: дизайн под нишу из config/design_presets.php (палитра, шрифты, стиль), только при «ИИ подберёт».
+    |  - design_presets: дизайн под нишу из config/design_presets.php (палитра, шрифты, стиль), только при «ИИ подберёт»;
+    |  - pro_design: к пресету добавляются декор, композиция по паттерну, иллюстрация ниши и шапка с монограммой.
     */
     'tiers' => [
         'basic' => [
@@ -54,9 +56,10 @@ return [
             'max_services' => 3,
             'variants' => false,
             'seo' => false,
-            'blocks' => ['prices' => false, 'reviews' => false, 'process' => false, 'faq' => false, 'gallery' => false, 'coverage' => false, 'stats' => false, 'lead' => false],
+            'blocks' => ['prices' => false, 'reviews' => false, 'process' => false, 'faq' => false, 'gallery' => false, 'coverage' => false, 'stats' => false, 'lead' => false, 'advantages' => false, 'guarantees' => false, 'offer' => false],
             'premium_variants' => false,
             'design_presets' => false,
+            'pro_design' => false,
         ],
         'standard' => [
             'price' => (int) env('BILLING_PRICE_STANDARD', 2),
@@ -74,9 +77,10 @@ return [
             'max_services' => 5,
             'variants' => true,
             'seo' => false,
-            'blocks' => ['prices' => true, 'reviews' => true, 'process' => true, 'faq' => true, 'gallery' => true, 'coverage' => true, 'stats' => false, 'lead' => true],
+            'blocks' => ['prices' => true, 'reviews' => true, 'process' => true, 'faq' => true, 'gallery' => true, 'coverage' => true, 'stats' => false, 'lead' => true, 'advantages' => false, 'guarantees' => false, 'offer' => false],
             'premium_variants' => false,
             'design_presets' => false,
+            'pro_design' => false,
         ],
         'premium' => [
             'price' => (int) env('BILLING_PRICE_PREMIUM', 3),
@@ -94,9 +98,10 @@ return [
             'max_services' => 8,
             'variants' => true,
             'seo' => true,
-            'blocks' => ['prices' => true, 'reviews' => true, 'process' => true, 'faq' => true, 'gallery' => true, 'coverage' => true, 'stats' => true, 'lead' => true],
+            'blocks' => ['prices' => true, 'reviews' => true, 'process' => true, 'faq' => true, 'gallery' => true, 'coverage' => true, 'stats' => true, 'lead' => true, 'advantages' => true, 'guarantees' => true, 'offer' => true],
             'premium_variants' => true,
             'design_presets' => true,
+            'pro_design' => true,
         ],
     ],
 ];

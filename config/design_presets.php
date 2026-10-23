@@ -35,6 +35,9 @@ return [
             ],
             'fonts' => 'elegant',
             'style' => 'soft',
+            'decor' => 'petals',
+            'pattern' => 'care',
+            'illustration' => ['sparkles', 'scissors', 'flower-2'],
             'fallback_theme' => 'lavender',
         ],
         'home_master' => [
@@ -55,6 +58,9 @@ return [
             ],
             'fonts' => 'corporate',
             'style' => 'sharp',
+            'decor' => 'blueprint',
+            'pattern' => 'service',
+            'illustration' => ['wrench', 'droplets', 'zap'],
             'fallback_theme' => 'ocean',
         ],
         'renovation' => [
@@ -75,6 +81,9 @@ return [
             ],
             'fonts' => 'corporate',
             'style' => 'sharp',
+            'decor' => 'blueprint',
+            'pattern' => 'service',
+            'illustration' => ['paint-roller', 'hammer', 'ruler'],
             'fallback_theme' => 'mono',
         ],
         'interior' => [
@@ -95,6 +104,9 @@ return [
             ],
             'fonts' => 'editorial',
             'style' => 'classic',
+            'decor' => 'lines',
+            'pattern' => 'showcase',
+            'illustration' => ['sofa', 'lightbulb', 'ruler'],
             'fallback_theme' => 'sunset',
         ],
         'auto' => [
@@ -116,6 +128,9 @@ return [
             ],
             'fonts' => 'corporate',
             'style' => 'bold',
+            'decor' => 'grid',
+            'pattern' => 'service',
+            'illustration' => ['car', 'wrench', 'key-round'],
             'fallback_theme' => 'midnight',
         ],
         'clinic' => [
@@ -136,6 +151,9 @@ return [
             ],
             'fonts' => 'corporate',
             'style' => 'classic',
+            'decor' => 'dots',
+            'pattern' => 'trust',
+            'illustration' => ['stethoscope', 'heart-pulse', 'shield-check'],
             'fallback_theme' => 'ocean',
         ],
         'dental' => [
@@ -157,6 +175,9 @@ return [
             ],
             'fonts' => 'swiss',
             'style' => 'soft',
+            'decor' => 'waves',
+            'pattern' => 'trust',
+            'illustration' => ['sparkles', 'shield-check', 'star'],
             'fallback_theme' => 'ocean',
         ],
         'pets' => [
@@ -177,6 +198,9 @@ return [
             ],
             'fonts' => 'friendly',
             'style' => 'soft',
+            'decor' => 'dots',
+            'pattern' => 'care',
+            'illustration' => ['paw-print', 'scissors', 'hand-heart'],
             'fallback_theme' => 'forest',
         ],
         'kids' => [
@@ -198,6 +222,9 @@ return [
             ],
             'fonts' => 'friendly',
             'style' => 'soft',
+            'decor' => 'confetti',
+            'pattern' => 'care',
+            'illustration' => ['baby', 'palette', 'star'],
             'fallback_theme' => 'sunset',
         ],
         'senior_care' => [
@@ -218,6 +245,9 @@ return [
             ],
             'fonts' => 'wellness',
             'style' => 'classic',
+            'decor' => 'waves',
+            'pattern' => 'trust',
+            'illustration' => ['hand-heart', 'house', 'heart-pulse'],
             'fallback_theme' => 'ocean',
         ],
         'fitness' => [
@@ -238,6 +268,9 @@ return [
             ],
             'fonts' => 'friendly',
             'style' => 'bold',
+            'decor' => 'lines',
+            'pattern' => 'energetic',
+            'illustration' => ['dumbbell', 'flame', 'clock'],
             'fallback_theme' => 'sunset',
         ],
         'yoga' => [
@@ -258,6 +291,9 @@ return [
             ],
             'fonts' => 'wellness',
             'style' => 'soft',
+            'decor' => 'waves',
+            'pattern' => 'care',
+            'illustration' => ['leaf', 'wind', 'hand-heart'],
             'fallback_theme' => 'forest',
         ],
         'psychology' => [
@@ -278,6 +314,9 @@ return [
             ],
             'fonts' => 'wellness',
             'style' => 'soft',
+            'decor' => 'waves',
+            'pattern' => 'care',
+            'illustration' => ['hand-heart', 'lightbulb', 'leaf'],
             'fallback_theme' => 'lavender',
         ],
         'tutor' => [
@@ -298,6 +337,9 @@ return [
             ],
             'fonts' => 'friendly',
             'style' => 'classic',
+            'decor' => 'grid',
+            'pattern' => 'energetic',
+            'illustration' => ['graduation-cap', 'calculator', 'lightbulb'],
             'fallback_theme' => 'ocean',
         ],
         'language' => [
@@ -318,6 +360,9 @@ return [
             ],
             'fonts' => 'friendly',
             'style' => 'soft',
+            'decor' => 'dots',
+            'pattern' => 'energetic',
+            'illustration' => ['graduation-cap', 'file-text', 'lightbulb'],
             'fallback_theme' => 'ocean',
         ],
         'music' => [
@@ -338,6 +383,9 @@ return [
             ],
             'fonts' => 'editorial',
             'style' => 'classic',
+            'decor' => 'lines',
+            'pattern' => 'energetic',
+            'illustration' => ['music', 'star', 'sparkles'],
             'fallback_theme' => 'sunset',
         ],
         'photo' => [
@@ -358,6 +406,9 @@ return [
             ],
             'fonts' => 'editorial',
             'style' => 'sharp',
+            'decor' => 'lines',
+            'pattern' => 'showcase',
+            'illustration' => ['camera', 'star', 'sparkles'],
             'fallback_theme' => 'mono',
         ],
         'wedding' => [
@@ -378,6 +429,9 @@ return [
             ],
             'fonts' => 'luxury',
             'style' => 'soft',
+            'decor' => 'petals',
+            'pattern' => 'showcase',
+            'illustration' => ['flower-2', 'hand-heart', 'sparkles'],
             'fallback_theme' => 'lavender',
         ],
         'party' => [
@@ -398,6 +452,9 @@ return [
             ],
             'fonts' => 'friendly',
             'style' => 'bold',
+            'decor' => 'confetti',
+            'pattern' => 'energetic',
+            'illustration' => ['star', 'sparkles', 'cake'],
             'fallback_theme' => 'lavender',
         ],
         'catering' => [
@@ -418,6 +475,9 @@ return [
             ],
             'fonts' => 'editorial',
             'style' => 'classic',
+            'decor' => 'dots',
+            'pattern' => 'care',
+            'illustration' => ['utensils-crossed', 'flame', 'star'],
             'fallback_theme' => 'sunset',
         ],
         'bakery' => [
@@ -438,6 +498,9 @@ return [
             ],
             'fonts' => 'elegant',
             'style' => 'soft',
+            'decor' => 'confetti',
+            'pattern' => 'showcase',
+            'illustration' => ['cake', 'star', 'sparkles'],
             'fallback_theme' => 'sunset',
         ],
         'florist' => [
@@ -458,6 +521,9 @@ return [
             ],
             'fonts' => 'elegant',
             'style' => 'soft',
+            'decor' => 'petals',
+            'pattern' => 'showcase',
+            'illustration' => ['flower-2', 'leaf', 'tree-pine'],
             'fallback_theme' => 'forest',
         ],
         'lawyer' => [
@@ -478,6 +544,9 @@ return [
             ],
             'fonts' => 'editorial',
             'style' => 'classic',
+            'decor' => 'lines',
+            'pattern' => 'trust',
+            'illustration' => ['scale', 'file-text', 'briefcase'],
             'fallback_theme' => 'mono',
         ],
         'finance' => [
@@ -498,6 +567,9 @@ return [
             ],
             'fonts' => 'corporate',
             'style' => 'classic',
+            'decor' => 'grid',
+            'pattern' => 'trust',
+            'illustration' => ['calculator', 'file-text', 'briefcase'],
             'fallback_theme' => 'mono',
         ],
         'realty' => [
@@ -518,6 +590,9 @@ return [
             ],
             'fonts' => 'corporate',
             'style' => 'classic',
+            'decor' => 'blueprint',
+            'pattern' => 'trust',
+            'illustration' => ['house', 'key-round', 'ruler'],
             'fallback_theme' => 'ocean',
         ],
         'moving' => [
@@ -538,6 +613,9 @@ return [
             ],
             'fonts' => 'corporate',
             'style' => 'bold',
+            'decor' => 'lines',
+            'pattern' => 'service',
+            'illustration' => ['truck', 'package', 'house'],
             'fallback_theme' => 'ocean',
         ],
         'travel' => [
@@ -559,6 +637,9 @@ return [
             ],
             'fonts' => 'friendly',
             'style' => 'soft',
+            'decor' => 'waves',
+            'pattern' => 'care',
+            'illustration' => ['tree-pine', 'car', 'camera'],
             'fallback_theme' => 'ocean',
         ],
         'guesthouse' => [
@@ -579,6 +660,9 @@ return [
             ],
             'fonts' => 'elegant',
             'style' => 'classic',
+            'decor' => 'waves',
+            'pattern' => 'care',
+            'illustration' => ['house', 'tree-pine', 'flame'],
             'fallback_theme' => 'ocean',
         ],
         'marketing' => [
@@ -599,6 +683,9 @@ return [
             ],
             'fonts' => 'friendly',
             'style' => 'bold',
+            'decor' => 'confetti',
+            'pattern' => 'energetic',
+            'illustration' => ['lightbulb', 'smartphone', 'palette'],
             'fallback_theme' => 'lavender',
         ],
         'it' => [
@@ -620,6 +707,9 @@ return [
             ],
             'fonts' => 'tech',
             'style' => 'sharp',
+            'decor' => 'grid',
+            'pattern' => 'energetic',
+            'illustration' => ['laptop', 'smartphone', 'zap'],
             'fallback_theme' => 'midnight',
         ],
         'tech_repair' => [
@@ -640,6 +730,9 @@ return [
             ],
             'fonts' => 'corporate',
             'style' => 'sharp',
+            'decor' => 'blueprint',
+            'pattern' => 'service',
+            'illustration' => ['smartphone', 'laptop', 'wrench'],
             'fallback_theme' => 'midnight',
         ],
         'farm' => [
@@ -660,6 +753,9 @@ return [
             ],
             'fonts' => 'wellness',
             'style' => 'soft',
+            'decor' => 'petals',
+            'pattern' => 'care',
+            'illustration' => ['leaf', 'tree-pine', 'droplets'],
             'fallback_theme' => 'forest',
         ],
         'premium' => [
@@ -680,6 +776,9 @@ return [
             ],
             'fonts' => 'luxury',
             'style' => 'classic',
+            'decor' => 'lines',
+            'pattern' => 'showcase',
+            'illustration' => ['star', 'sparkles', 'key-round'],
             'fallback_theme' => 'mono',
         ],
         'handmade' => [
@@ -700,6 +799,9 @@ return [
             ],
             'fonts' => 'friendly',
             'style' => 'soft',
+            'decor' => 'dots',
+            'pattern' => 'showcase',
+            'illustration' => ['palette', 'flame', 'hand-heart'],
             'fallback_theme' => 'lavender',
         ],
         'atelier' => [
@@ -720,6 +822,9 @@ return [
             ],
             'fonts' => 'luxury',
             'style' => 'classic',
+            'decor' => 'petals',
+            'pattern' => 'showcase',
+            'illustration' => ['scissors', 'shirt', 'ruler'],
             'fallback_theme' => 'lavender',
         ],
         'cleaning' => [
@@ -740,6 +845,9 @@ return [
             ],
             'fonts' => 'friendly',
             'style' => 'soft',
+            'decor' => 'waves',
+            'pattern' => 'service',
+            'illustration' => ['brush-cleaning', 'sparkles', 'droplets'],
             'fallback_theme' => 'forest',
         ],
         'nutrition' => [
@@ -760,6 +868,9 @@ return [
             ],
             'fonts' => 'wellness',
             'style' => 'soft',
+            'decor' => 'dots',
+            'pattern' => 'care',
+            'illustration' => ['leaf', 'heart-pulse', 'utensils-crossed'],
             'fallback_theme' => 'forest',
         ],
         'school' => [
@@ -780,6 +891,9 @@ return [
             ],
             'fonts' => 'friendly',
             'style' => 'classic',
+            'decor' => 'grid',
+            'pattern' => 'energetic',
+            'illustration' => ['laptop', 'graduation-cap', 'lightbulb'],
             'fallback_theme' => 'ocean',
         ],
         'neutral' => [
@@ -800,6 +914,9 @@ return [
             ],
             'fonts' => 'swiss',
             'style' => 'classic',
+            'decor' => 'dots',
+            'pattern' => 'trust',
+            'illustration' => ['briefcase', 'lightbulb', 'star'],
             'fallback_theme' => 'mono',
         ],
     ],
@@ -877,5 +994,55 @@ return [
         'classic' => ['source' => 'Minimalism & Swiss Style', 'radius' => '20px', 'radius_btn' => '14px', 'shadow' => 'none', 'heading_weight' => 800],
         'sharp' => ['source' => 'Flat Design', 'radius' => '6px', 'radius_btn' => '4px', 'shadow' => 'none', 'heading_weight' => 700],
         'bold' => ['source' => 'Bold Typography / Neo Brutalism', 'radius' => '16px', 'radius_btn' => '12px', 'shadow' => '6px 6px 0 0 var(--accent-color)', 'heading_weight' => 900],
+    ],
+
+    /*
+    | Декор тарифа Pro (флаг pro_design): узор фона hero и разделители секций. Рисуется в site.css
+    | через mask-image цветом акцента пресета, поэтому подходит и светлым, и тёмным пресетам.
+    */
+    'decors' => [
+        'waves' => ['label' => 'Волны'],
+        'grid' => ['label' => 'Сетка'],
+        'dots' => ['label' => 'Точки'],
+        'blueprint' => ['label' => 'Чертёж'],
+        'petals' => ['label' => 'Лепестки'],
+        'confetti' => ['label' => 'Конфетти'],
+        'lines' => ['label' => 'Линии'],
+    ],
+
+    /*
+    | Паттерны лендинга тарифа Pro по мотивам landing.csv скилла: порядок блоков и варианты каждого блока.
+    | Вариант выбирается из списка по ID проекта (Project::sections()), поэтому сайты одной ниши различаются.
+    | Блоки без данных скрываются, форма заявок ставится системой перед контактами.
+    */
+    'patterns' => [
+        // Доверие: аргументы и цифры раньше услуг (юристы, финансы, медицина)
+        'trust' => [
+            'hero' => ['c', 'e'], 'advantages' => ['a'], 'services' => ['b', 'a'], 'stats' => ['a'], 'about' => ['c', 'a'],
+            'process' => ['c'], 'prices' => ['a', 'c'], 'guarantees' => ['a'], 'reviews' => ['c', 'a'], 'faq' => ['a'],
+            'coverage' => ['a'], 'contacts' => ['a'],
+        ],
+        // Витрина: эмоция и работы (интерьер, фото, свадьбы, украшения)
+        'showcase' => [
+            'hero' => ['e', 'b', 'd'], 'about' => ['c', 'b'], 'gallery' => ['c'], 'services' => ['c'], 'prices' => ['c'],
+            'reviews' => ['c'], 'offer' => ['a'], 'process' => ['c', 'a'], 'faq' => ['a'], 'coverage' => ['a'], 'contacts' => ['a'],
+        ],
+        // Услуга с выездом: оффер и цены сразу (мастера, ремонт, авто, клининг)
+        'service' => [
+            'hero' => ['c', 'a'], 'offer' => ['a'], 'services' => ['a', 'c'], 'prices' => ['c', 'a'], 'advantages' => ['a'],
+            'process' => ['c', 'b'], 'guarantees' => ['a'], 'stats' => ['a'], 'reviews' => ['a', 'b'], 'gallery' => ['c'],
+            'faq' => ['a'], 'coverage' => ['a'], 'contacts' => ['a'],
+        ],
+        // Забота: личность мастера и мягкий тон (красота, йога, психолог, дети)
+        'care' => [
+            'hero' => ['e', 'd', 'b'], 'about' => ['c', 'b'], 'services' => ['c', 'b'], 'offer' => ['a'], 'reviews' => ['c'],
+            'gallery' => ['c'], 'process' => ['c'], 'prices' => ['c'], 'faq' => ['a'], 'coverage' => ['a'], 'contacts' => ['a'],
+        ],
+        // Энергия: цифры и результат (фитнес, праздники, IT, обучение)
+        'energetic' => [
+            'hero' => ['e', 'c'], 'stats' => ['a'], 'services' => ['c', 'a'], 'advantages' => ['a'], 'process' => ['c'],
+            'prices' => ['a', 'c'], 'reviews' => ['c', 'b'], 'gallery' => ['c'], 'offer' => ['a'], 'faq' => ['a'],
+            'coverage' => ['a'], 'contacts' => ['a'],
+        ],
     ],
 ];

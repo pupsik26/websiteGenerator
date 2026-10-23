@@ -22,7 +22,7 @@ class DesignPresetService
     private ?array $presets = null;
 
     /**
-     * @param  array{default?: string, presets?: array<string, array<string, mixed>>, fonts?: array<string, array<string, mixed>>, styles?: array<string, array<string, mixed>>}  $config
+     * @param  array{default?: string, presets?: array<string, array<string, mixed>>, fonts?: array<string, array<string, mixed>>, styles?: array<string, array<string, mixed>>, decors?: array<string, array<string, mixed>>, patterns?: array<string, array<string, list<string>>>}  $config
      */
     public function __construct(private readonly array $config) {}
 
@@ -60,6 +60,10 @@ class DesignPresetService
                 styleKey: $preset['style'],
                 style: $style,
                 fallbackTheme: $theme,
+                decor: (string) ($preset['decor'] ?? ''),
+                patternKey: (string) ($preset['pattern'] ?? ''),
+                pattern: (array) ($this->config['patterns'][$preset['pattern'] ?? ''] ?? []),
+                illustration: array_values((array) ($preset['illustration'] ?? [])),
             );
         }
 

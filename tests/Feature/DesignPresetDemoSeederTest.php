@@ -31,7 +31,7 @@ class DesignPresetDemoSeederTest extends TestCase
 
         $this->get('/site/demo-tech-repair')
             ->assertOk()
-            ->assertSee('<body data-style="sharp">', false)
+            ->assertSee('<body data-style="sharp" data-decor="blueprint">', false)
             ->assertSee('Заменим экран телефона за 40 минут')
             ->assertSee('Частые вопросы')
             ->assertDontSee('за 1 минуту');

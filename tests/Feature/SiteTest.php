@@ -243,7 +243,7 @@ class SiteTest extends TestCase
             ->assertSee('--cta-color: #EC4899;', false)
             ->assertSee("--font-heading: 'Playfair Display', Georgia, 'Times New Roman', serif;", false)
             ->assertSee('css/fonts/elegant.css', false)
-            ->assertSee('<body data-style="soft">', false);
+            ->assertSee('<body data-style="soft" data-decor="petals">', false);
     }
 
     public function test_design_preset_is_hidden_when_visible_tier_drops_below_premium(): void
