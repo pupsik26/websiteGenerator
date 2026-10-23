@@ -30,6 +30,7 @@ readonly class TierSettings
         public bool $seo = false,
         public array $blocks = [],
         public bool $premiumVariants = false,
+        public bool $designPresets = false,
     ) {}
 
     /**
